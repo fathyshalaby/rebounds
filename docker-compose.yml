@@ -1,0 +1,29 @@
+# Runs Rebound and its database. Put your keys in .env first (`npm run keys`, or see README).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rebound
+      POSTGRES_PASSWORD: rebound
+      POSTGRES_DB: rebound
+    volumes:
+      - rebound-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rebound"]
+      interval: 5s
+      retries: 10
+
+  rebound:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://rebound:rebound@db:5432/rebound
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  rebound-data:
