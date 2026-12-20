@@ -2,6 +2,7 @@ import { html, raw } from "hono/html";
 
 import { GROUP_STATUSES, type GroupStatus } from "./signals.js";
 import type { GroupRow } from "./store.js";
+import { TOKENS } from "./theme.js";
 
 export const STATUS_LABEL: Record<GroupStatus, string> = {
   open: "To do",
@@ -13,36 +14,82 @@ export const STATUS_LABEL: Record<GroupStatus, string> = {
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 const STYLE = `
-  :root { --paper:#f6f7f4; --ink:#102a43; --muted:#556677; --line:#dde1da; --money:#0e7c5a; --money-soft:#e3f4ec; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; }
-  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
-  header { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
-  h1 { font-size: 28px; letter-spacing: -0.02em; margin: 0; }
-  .lede { color: var(--muted); margin: 6px 0 0; max-width: 60ch; }
-  .stats { display:flex; gap:12px; margin: 24px 0; flex-wrap:wrap; }
-  .stat { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 18px; min-width:160px; }
-  .stat b { display:block; font-size:24px; }
+  ${TOKENS}
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at top right, rgba(242,138,46,.12), transparent 42%),
+      var(--paper);
+    background-attachment: fixed;
+  }
+  .top {
+    background: var(--ink); color: #e8eef4;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+  }
+  .top .wrap { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:68px; }
+  .top .brand { color:#fff; }
+  .top a.home { color:#c5d2de; text-decoration:none; font-size:14px; font-weight:650; }
+  main { padding: 32px 0 72px; }
+  header.page { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  h1 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.04em; margin: 0; }
+  .lede { color: var(--muted); margin: 8px 0 0; max-width: 62ch; }
+  .stats { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; margin: 24px 0; }
+  .stat {
+    background: var(--card); border:1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 18px; box-shadow: 0 10px 24px rgba(11,28,46,.04);
+    animation: rise .45s ease both;
+  }
+  .stat:nth-child(2) { animation-delay: .06s; }
+  .stat:nth-child(3) { animation-delay: .12s; }
+  .stat b { display:block; font-size:28px; letter-spacing: -0.04em; }
   .stat span { color: var(--muted); font-size: 13px; }
-  nav a { color: var(--muted); text-decoration:none; padding:6px 10px; border-radius:8px; font-size:14px; }
+  nav.filters { display:flex; gap: 6px; flex-wrap: wrap; }
+  nav a { color: var(--muted); text-decoration:none; padding:7px 12px; border-radius:999px; font-size:14px; font-weight:650; background: rgba(255,255,255,.45); border: 1px solid transparent; }
   nav a[aria-current="page"] { background: var(--ink); color:#fff; }
-  .saved { background: var(--money-soft); color: var(--money); border-radius:8px; padding:8px 12px; margin-top:16px; }
-  .group { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-top:12px; display:grid; grid-template-columns: 1fr 280px; gap:20px; }
-  .group h2 { font-size:17px; margin:0; }
+  .saved {
+    background: var(--money-soft); color: var(--money); border-radius: 12px; padding: 10px 14px; margin-top: 16px;
+    animation: rise .35s ease both;
+  }
+  .group {
+    background: var(--card); border:1px solid var(--line); border-radius: var(--radius);
+    padding: 18px; margin-top: 12px; display:grid; grid-template-columns: 1fr 280px; gap: 20px;
+    box-shadow: 0 10px 24px rgba(11,28,46,.04);
+    animation: rise .45s ease both;
+    scroll-margin-top: 84px;
+    border-left: 4px solid var(--orange);
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .group:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  .group.status-contacted { border-left-color: #2f6fb0; }
+  .group.status-legitimate { border-left-color: #8aa0b5; }
+  .group.status-converted { border-left-color: var(--money); }
+  .group h2 { font-size:18px; margin:0; letter-spacing: -0.02em; }
   .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .status-chip {
+    display:inline-flex; margin-left: 8px; border-radius: 999px; padding: 2px 8px;
+    font-size: 12px; font-weight: 700; background: var(--paper-2); color: var(--navy);
+  }
   .emails { margin: 10px 0 0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:6px; }
-  .emails li, .chip { border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-size:13px; }
+  .emails li, .chip { border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-size:13px; background: #fff; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
-  .chip b { color: var(--money); font-weight:600; }
-  .paid { color: var(--money); font-weight:600; }
+  .chip b { color: var(--money); font-weight:700; }
+  .paid { color: var(--money); font-weight:700; }
   form label { display:block; font-size:13px; color:var(--muted); margin-bottom:4px; }
-  select, textarea { width:100%; font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; padding:7px 9px; background: var(--paper); }
-  textarea { min-height: 64px; resize: vertical; margin-top:8px; }
-  button { margin-top:8px; font:inherit; font-weight:600; background: var(--ink); color:#fff; border:0; border-radius:8px; padding:8px 14px; cursor:pointer; }
-  :focus-visible { outline: 2px solid #2f6fb0; outline-offset: 2px; }
-  .empty { background:#fff; border:1px dashed var(--line); border-radius:12px; padding:28px; margin-top:12px; color: var(--muted); }
+  select, textarea { width:100%; font:inherit; color:inherit; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background: var(--paper); }
+  textarea { min-height: 72px; resize: vertical; margin-top:8px; }
+  button { margin-top:8px; font:inherit; font-weight:700; background: var(--ink); color:#fff; border:0; border-radius:10px; padding:9px 14px; cursor:pointer; }
+  button:hover { background: var(--navy-2); }
+  .empty {
+    background: var(--card); border:1px dashed var(--line); border-radius: var(--radius);
+    padding: 36px 28px; margin-top: 12px; color: var(--muted); text-align: center;
+  }
+  .empty img { width: 92px; margin: 0 auto 12px; animation: ready 3.2s ease-in-out infinite; }
   code { background:#fff; border:1px solid var(--line); border-radius:6px; padding:1px 5px; font-size: 13px; }
-  @media (max-width: 760px) { .group { grid-template-columns: 1fr; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes ready { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  @media (max-width: 760px) {
+    .group, .stats { grid-template-columns: 1fr; }
+  }
 `;
 
 function topFeatures(usage: Record<string, number>) {
@@ -69,17 +116,24 @@ export function adminPage(props: {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>Rebound</title>
+    <title>Rebound admin</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>${raw(STYLE)}</style>
   </head>
   <body>
-    <main>
-      <header>
+    <div class="top">
+      <div class="wrap">
+        <a class="brand" href="/admin"><img src="/favicon.svg" alt="" /> Rebound</a>
+        <a class="home" href="/">Back to the site</a>
+      </div>
+    </div>
+    <main class="wrap">
+      <header class="page">
         <div>
           <h1>Repeat free sign-ups</h1>
           <p class="lede">Accounts that share a browser or a mailbox are grouped together. Each group is likely one person or team using your free plan more than once.</p>
         </div>
-        <nav aria-label="Filter by status">
+        <nav class="filters" aria-label="Filter by status">
           ${tabs.map(
             ([value, label]) =>
               html`<a href="/admin${value ? `?status=${value}` : ""}" ${filter === value ? html`aria-current="page"` : ""}>${label}</a>`,
@@ -97,14 +151,15 @@ export function adminPage(props: {
 
       ${groups.length === 0
         ? html`<div class="empty">
+            <img src="/boards.svg" alt="" />
             ${filter
               ? html`No groups marked “${STATUS_LABEL[filter]}”.`
               : html`No groups yet. Add the snippet to your sign-up page and call <code>Rebound.signup(accountId, email)</code> after each new account. Groups appear here once two accounts share a browser or mailbox.`}
           </div>`
         : groups.map(
-            (g) => html`<article class="group" id="g-${g.id}">
+            (g) => html`<article class="group status-${g.status}" id="g-${g.id}">
               <div>
-                <h2>${g.accounts} free accounts</h2>
+                <h2>${g.accounts} free accounts <span class="status-chip">${STATUS_LABEL[g.status]}</span></h2>
                 <p class="meta">
                   ${g.label} · first seen ${day.format(g.firstSeen)} · last seen ${day.format(g.lastSeen)}
                   ${g.paidAccounts > 0 ? html` · <span class="paid">${g.paidAccounts} paying</span>` : ""}

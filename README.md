@@ -47,7 +47,7 @@ docker compose up -d           # Rebound and PostgreSQL on port 3000
 npm run demo                   # optional: 18 made-up sign-ups to look at
 ```
 
-Open <http://localhost:3000/admin> and sign in as `admin` with the `REBOUND_ADMIN_PASSWORD` from `.env`.
+Open <http://localhost:3000> for the landing page, then <http://localhost:3000/admin> and sign in as `admin` with the `REBOUND_ADMIN_PASSWORD` from `.env`.
 
 No Docker? See [Running without Docker](docs/self-hosting.md#running-without-docker).
 

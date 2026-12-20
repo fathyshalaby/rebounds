@@ -11,7 +11,7 @@ const applied = await migrate(sql);
 if (applied.length > 0) console.log(`Database updated: ${applied.join(", ")}`);
 
 const server = serve({ fetch: createApp(sql, config).fetch, port: config.port }, (info) => {
-  console.log(`Rebound is running on http://localhost:${info.port} (admin screen at /admin)`);
+  console.log(`Rebound is running on http://localhost:${info.port} (site at /, admin screen at /admin)`);
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

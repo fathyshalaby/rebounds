@@ -20,7 +20,9 @@ Every call Rebound answers, with its key, body and replies. The snippet uses the
 | [`GET /api/groups`](#get-apigroups) | server | your server only |
 | [`GET /api/public/offer`](#offers) | none | browser |
 | [`POST /api/public/offer-accepted`](#offers) | none | browser |
+| `GET /` | none | the public landing page |
 | `GET /rebound.js` | none | browser: the snippet |
+| `GET /site.js`, `/boards.svg`, `/favicon.svg` | none | landing page and admin branding |
 | `GET /health` | none | your monitoring |
 | `GET /admin` | admin password | people |
 
