@@ -1,0 +1,46 @@
+# Configuration
+
+Rebound reads six settings from the environment. With Docker Compose they come from `.env`; without Docker, run with `node --env-file=.env` or set them however your host does.
+
+`npm run keys` prints fresh values for the four keys.
+
+| Setting | Required | Rules | What it does |
+|---|---|---|---|
+| `DATABASE_URL` | yes | A PostgreSQL connection string | Where Rebound keeps its data. Docker Compose sets it for you. |
+| `PORT` | no | 1 to 65535, default `3000` | The port Rebound listens on. |
+| `REBOUND_PUBLIC_KEY` | yes | At least 8 characters | Goes in the `<script>` tag on your site. Safe to be public. |
+| `REBOUND_SERVER_KEY` | yes | At least 32 characters, different from the public key | For calls from your own server: reporting payments and reading groups. Keep it private. |
+| `REBOUND_ADMIN_PASSWORD` | yes | At least 12 characters | Password for `/admin`, with the user name `admin`. |
+| `REBOUND_SECRET` | yes | At least 32 characters | Salts the email and browser fingerprints. Set it once. |
+
+If a setting is missing or too short, Rebound refuses to start and names it:
+
+```
+Rebound can't start:
+- REBOUND_SERVER_KEY is missing.
+Run `npm run keys` for fresh keys.
+```
+
+## Changing a key
+
+| Key | How to change it | What happens |
+|---|---|---|
+| Public key | Change it in `.env`, restart, then update the `data-key` on your site. | Sign-ups from pages with the old key are refused (`404`) until your site is updated, but your pages keep working. |
+| Server key | Change it in `.env`, restart, then update your server. | Payment reports with the old key are refused (`401`). |
+| Admin password | Change it in `.env` and restart. | Everyone signs in again. |
+| `REBOUND_SECRET` | Avoid it. | New sign-ups can no longer be matched with earlier ones. Change it only if you believe it leaked, and expect grouping to start over. |
+
+There is one public key, one server key and one admin user per install. To keep two products apart, run two installs with two databases.
+
+## Docker and the port
+
+The Docker image listens on 3000 and checks its own health there, so leave `PORT` alone in Docker. To use another port on the host, change the left side of `ports` in `docker-compose.yml`:
+
+```yaml
+ports:
+  - "8080:3000"
+```
+
+## Database
+
+Rebound needs PostgreSQL 13 or newer and opens up to 10 connections. It creates its own tables when it starts. The database user needs to create tables the first time and after upgrades.

@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in Rebound doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time. Please don't include real email addresses, keys or other private data.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start Rebound with `docker compose up -d`
+        2. Call ...
+        3. See ...
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run Rebound?
+      options:
+        - Docker Compose
+        - Docker image with my own database
+        - Node.js without Docker
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: 0.1.0 or a commit hash
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server log or error reply
+      description: Lines from the Rebound log, or the reply from the API.
+      render: text

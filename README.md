@@ -1,84 +1,57 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
+    <img src="assets/banner-light.svg" alt="Rebound: every missed shot is a second chance. Boards, a basketball mascot, reaches up for a ball bouncing off the rim." width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0e7c5a" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A522.9-102a43" alt="Node.js 22.9 or newer">
+  <img src="https://img.shields.io/badge/postgres-%E2%89%A513-102a43" alt="PostgreSQL 13 or newer">
+  <a href="docs/README.md"><img src="https://img.shields.io/badge/docs-the%20playbook-f28a2e" alt="Documentation"></a>
+</p>
+
+<p align="center">
+  <a href="docs/getting-started.md">Getting started</a> ·
+  <a href="docs/integrate.md">Add it to your product</a> ·
+  <a href="docs/how-grouping-works.md">How grouping works</a> ·
+  <a href="docs/self-hosting.md">Self-hosting</a> ·
+  <a href="docs/api.md">API</a>
+</p>
+
 # Rebound
 
-Some people make account after account so they can keep using your product for free. Rebound spots them and groups the accounts that belong to one person or team. You can then see who they are, what they use, and decide what to do: offer them a plan that fits, or leave them alone.
+Some people make account after account so they can keep using your product for free. **Rebound spots them** and groups the accounts that belong to one person or team. You see who they are and what they use, then decide what to do: offer them a plan that fits, or leave them alone.
 
-This repository is the **open source core** of Rebound. You run it on your own server and your data stays there. It is free under the MIT license.
+In basketball, a rebound is the second chance after a missed shot. A free sign-up that never pays is a miss. Rebound is how you get the ball back.
 
-**Rebound Cloud** is the hosted version. It adds AI explanations of why each group hasn't paid, offers shown inside your product, a plan builder that creates new pricing plans in Stripe, and price tests. See [find-loyal-leads.lovable.app](https://find-loyal-leads.lovable.app).
+This repository is the **open-source core**. You run it on your own server, your data stays there, and it's free under the MIT license.
 
-| | Core (this repo) | Rebound Cloud |
-|---|---|---|
-| Collect sign-ups from your product | ✓ | ✓ |
-| Group accounts that share a browser or mailbox | ✓ | ✓ |
-| Record which features each group uses | ✓ | ✓ |
-| Mark groups as contacted, real shared use or converted | ✓ | ✓ |
-| Record which accounts start paying | ✓ | ✓ |
-| AI explanation of why a group hasn't paid | | ✓ |
-| Offers shown inside your product | | ✓ |
-| Plan builder with one-click Stripe plans | | ✓ |
-| Price tests and pricing insight | | ✓ |
+<p align="center">
+  <img src="assets/demo.gif" alt="A new free trial on a demo product is linked to four earlier accounts from the same mailbox, then marked as contacted on the Rebound admin screen." width="880">
+  <br>
+  <sub>A new sign-up is linked to four earlier ones from the same inbox. <a href="docs/media/demo.mp4">Watch in full quality</a>.</sub>
+</p>
 
-The browser snippet works with both: the same calls do the same things on either.
+## Quick start
 
-## How it works
-
-1. Your sign-up page loads a small script from your Rebound server.
-2. After someone creates an account, the script sends Rebound the account id, a random id stored in that browser and, optionally, the email address.
-3. Rebound links the new account to earlier ones that share the browser or the mailbox. It treats `max.power+trial2@gmail.com` and `maxpower@gmail.com` as the same mailbox. Linked accounts form a **group**, and a sign-up that connects two groups merges them.
-4. The admin screen at `/admin` lists groups, largest first, with masked emails, the features each group uses and how many of its accounts pay.
-
-### What is stored
-
-- **Emails are never stored in full.** Rebound keeps a salted fingerprint of the mailbox, so it can tell when two match, plus a masked form for people to read (`m•••@gmail.com`).
-- The browser id is stored only as a salted fingerprint.
-- No IP addresses, names or page content are collected.
-- Nothing leaves your server.
-
-Answers to the browser never say whether an account was linked, because the person signing up can read them.
-
-## Quick start with Docker
-
-You need Docker and Node.js 22 or newer (Node is only used to generate keys).
+You need Docker and Node.js 22.9 or newer.
 
 ```sh
 git clone https://github.com/fathyshalaby/rebounds.git
 cd rebounds
 npm install
 npm run --silent keys > .env   # four fresh keys
-docker compose up -d       # starts Rebound and Postgres on port 3000
+docker compose up -d           # Rebound and PostgreSQL on port 3000
+npm run demo                   # optional: 18 made-up sign-ups to look at
 ```
 
-Open `http://localhost:3000/admin` and sign in with the user name `admin` and the `REBOUND_ADMIN_PASSWORD` from `.env`.
+Open <http://localhost:3000/admin> and sign in as `admin` with the `REBOUND_ADMIN_PASSWORD` from `.env`.
 
-## Running without Docker
-
-You need Node.js 22+ and PostgreSQL 13+.
-
-```sh
-npm install
-cp .env.example .env       # set DATABASE_URL, then paste the output of `npm run keys`
-npm run build
-npm start                  # updates the database, then listens on PORT (3000)
-```
-
-For development: `npm run dev`.
-
-## Settings
-
-| Variable | What it is |
-|---|---|
-| `DATABASE_URL` | PostgreSQL connection string. |
-| `PORT` | Port to listen on. Default `3000`. |
-| `REBOUND_PUBLIC_KEY` | Goes in the `<script>` tag on your site. Safe to be public. |
-| `REBOUND_SERVER_KEY` | For calls from your own server. Keep it private. At least 32 characters. |
-| `REBOUND_ADMIN_PASSWORD` | Password for `/admin`. At least 12 characters. |
-| `REBOUND_SECRET` | Salts the email and browser fingerprints. At least 32 characters. If you change it, new sign-ups won't match older ones. |
-
-Serve Rebound over HTTPS in production (behind a reverse proxy such as Caddy or nginx): the admin password is sent with every admin request.
+No Docker? See [Running without Docker](docs/self-hosting.md#running-without-docker).
 
 ## Add it to your product
-
-On your sign-up page:
 
 ```html
 <script src="https://rebound.yourcompany.com/rebound.js" data-key="rb_pub_..."></script>
@@ -88,51 +61,95 @@ On your sign-up page:
 </script>
 ```
 
-Wherever people use a feature you care about (one report per feature per page load is enough):
-
 ```js
-Rebound.track("exports");
-Rebound.track("api");
+Rebound.track("exports"); // optional: what they use
 ```
 
-Feature names are lowercase letters, digits, `_`, `.` and `-`, up to 48 characters. Each group keeps up to 50 feature names.
-
-When an account starts paying, tell Rebound from your server (never from the browser):
-
 ```sh
+# From your server, when an account starts paying:
 curl -X POST https://rebound.yourcompany.com/api/public/paid \
   -H "Authorization: Bearer $REBOUND_SERVER_KEY" \
   -H "Content-Type: application/json" \
   -d '{"account_id": "user_123", "amount": 19}'
 ```
 
-If that account is in a group, the group is marked **converted**.
+Every snippet call fails quietly: if Rebound is down, your sign-up page keeps working. The full guide is in [Add it to your product](docs/integrate.md).
 
-Every snippet call fails quietly: if Rebound is down, your sign-up page keeps working.
+## How it works
 
-## API
+```mermaid
+flowchart LR
+  page["Your sign-up page<br/>rebound.js"] -- "account id, browser id, email" --> rebound["Rebound<br/>on your server"]
+  rebound -- "salted fingerprints only" --> db[("PostgreSQL")]
+  rebound --> admin["Admin screen<br/>groups, largest first"]
+```
 
-| Method and path | Key | What it does |
-|---|---|---|
-| `POST /api/public/signup` | public key in body | `{ key, account_id, device, email? }` Records a sign-up. |
-| `POST /api/public/usage` | public key in body | `{ key, device, feature }` Counts one use of a feature for the browser's group. |
-| `POST /api/public/paid` | server key as `Bearer` | `{ account_id, amount? }` Records that an account pays. |
-| `GET /api/groups?status=` | server key as `Bearer` | Lists groups as JSON. `status` is `open`, `contacted`, `legitimate` or `converted`. |
-| `GET /api/public/offer` | none | Always `{ "offer": null }` here. Offers are part of Rebound Cloud. |
-| `GET /rebound.js` | none | The browser snippet. |
-| `GET /health` | none | `{ "ok": true }` when the database answers. |
+1. After someone signs up, the snippet sends Rebound your account id, a random id kept in that browser and, if you like, the email address.
+2. Rebound links the new account to earlier ones that share the **browser** or the **mailbox**. It knows `maya+trial2@gmail.com` and `m.aya@gmail.com` land in the same inbox.
+3. Linked accounts form a **group**. A sign-up that connects two groups merges them.
+4. The admin screen lists groups with masked emails, the features they use and how many accounts pay. Mark each one as contacted, real shared use or converted.
 
-## Development
+More in [How grouping works](docs/how-grouping-works.md) and [Architecture](docs/architecture.md).
+
+## Privacy by design
+
+- **Email addresses are never stored.** Only a salted fingerprint of the mailbox and a masked form like `m•••@gmail.com`.
+- **No IP addresses**, names or page content are collected.
+- **Nothing leaves your server.**
+- **Replies never tell.** The person signing up can't learn from Rebound's answers whether they were linked.
+
+Details, deletion requests and retention: [Privacy and data](docs/privacy.md).
+
+## Core or Cloud
+
+**Rebound Cloud** is the hosted version, for teams that would rather not run a server and want help turning groups into paying customers. See [find-loyal-leads.lovable.app](https://find-loyal-leads.lovable.app).
+
+| | Core (this repo) | Rebound Cloud |
+|---|:---:|:---:|
+| Collect sign-ups from your product | ✓ | ✓ |
+| Group accounts that share a browser or mailbox | ✓ | ✓ |
+| Record which features each group uses | ✓ | ✓ |
+| Track contacted, real shared use and converted | ✓ | ✓ |
+| Record which accounts start paying | ✓ | ✓ |
+| More clues: network and browser setup | | ✓ |
+| AI explanation of why a group hasn't paid | | ✓ |
+| Offers shown inside your product | | ✓ |
+| Plan builder and price tests | | ✓ |
+| Teams and several products per workspace | | ✓ |
+
+The snippet works with both: the same calls do the same things on either.
+
+## Documentation
+
+The [playbook](docs/README.md) has everything:
+[getting started](docs/getting-started.md),
+[integration](docs/integrate.md),
+[how grouping works](docs/how-grouping-works.md),
+[self-hosting](docs/self-hosting.md),
+[configuration](docs/configuration.md),
+[upgrading](docs/upgrading.md),
+[privacy](docs/privacy.md),
+[API](docs/api.md),
+[architecture](docs/architecture.md) and the
+[FAQ](docs/faq.md).
+
+## Meet Boards
+
+<img src="assets/boards.svg" alt="Boards, a cheerful basketball with its hands up" width="110" align="left">
+
+Boards is our mascot: a basketball with its hands up, always ready to grab the rebound. Rebounding is also called "crashing the boards", hence the name. You'll find Boards on the banner, in the docs and in [`assets/`](assets/), free to use when you write about Rebound.
+
+<br clear="left">
+
+## Contributing
+
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md); for security problems, follow [SECURITY.md](SECURITY.md) instead of opening an issue. Everyone taking part agrees to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ```sh
 npm install
 npm run typecheck
 TEST_DATABASE_URL=postgres://postgres@localhost:5432/rebound_test npm test
 ```
-
-The database tests drop and recreate every table in `TEST_DATABASE_URL`, so point it at a throwaway database. Without it, only the tests that need no database run.
-
-Database changes go in `migrations/` as numbered `.sql` files. They run in name order when the server starts (or with `npm run migrate`), all in one transaction.
 
 ## License
 

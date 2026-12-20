@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="1280" height="440" role="img" aria-labelledby="bt">
+<title id="bt">Rebound. Every missed shot is a second chance. Boards, the mascot, bounces back off the rim.</title>
+<rect width="1280" height="440" fill="#102a43"/>
+<g fill="none" stroke="#1d3c5c" stroke-width="4"><path d="M710 440 A420 420 0 0 1 1550 440"/><rect x="1020" y="180" width="220" height="262"/><circle cx="1130" cy="180" r="80"/></g>
+<g><path d="M1232 25 V125" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/><path d="M1228 105 H1208" stroke="#ffffff" stroke-width="6"/><ellipse cx="1162" cy="105" rx="46" ry="9" fill="none" stroke="#e8592a" stroke-width="7"/><g stroke="#9fb3c8" stroke-width="3" fill="none" opacity="0.8"><path d="M1118 109 L1132 161 M1140 113 L1148 165 M1162 114 V167 M1184 113 L1176 165 M1206 109 L1192 161 M1128 135 H1196 M1132 157 H1192"/></g></g>
+<path d="M1112 101 Q1050.0 -19 968.0 146.0" fill="none" stroke="#3ddc97" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 16"/>
+<g transform="translate(790 74) scale(0.8)"><defs>
+    <radialGradient id="dball" cx="38%" cy="32%" r="75%">
+      <stop offset="0" stop-color="#ffab52"/>
+      <stop offset="0.55" stop-color="#f28a2e"/>
+      <stop offset="1" stop-color="#d4661a"/>
+    </radialGradient>
+    <clipPath id="dinside"><circle cx="200" cy="230" r="128"/></clipPath>
+  </defs>
+
+  <!-- shadow -->
+  <ellipse cx="200" cy="418" rx="112" ry="12" fill="#000000" opacity="0.3"/>
+
+  <!-- arms up -->
+  <g stroke="#d9e2ec" stroke-width="14" stroke-linecap="round" fill="none">
+    <path d="M92 200 C60 170 52 128 60 92"/>
+    <path d="M308 200 C340 170 348 128 340 92"/>
+  </g>
+  <g stroke="#3ddc97" stroke-width="18" stroke-linecap="butt">
+    <path d="M58 116 L60 104"/>
+    <path d="M342 116 L340 104"/>
+  </g>
+  <g fill="#ffffff" stroke="#d9e2ec" stroke-width="7">
+    <circle cx="60" cy="80" r="20"/>
+    <circle cx="340" cy="80" r="20"/>
+  </g>
+
+  <!-- legs and sneakers -->
+  <g stroke="#d9e2ec" stroke-width="13" stroke-linecap="round">
+    <path d="M164 350 L158 392"/>
+    <path d="M236 350 L242 392"/>
+  </g>
+  <g stroke="#d9e2ec" stroke-width="6" stroke-linejoin="round">
+    <path d="M128 404 C128 388 146 384 162 386 L170 388 C176 392 176 404 170 408 L134 410 C130 410 128 408 128 404 Z" fill="#ffffff"/>
+    <path d="M272 404 C272 388 254 384 238 386 L230 388 C224 392 224 404 230 408 L266 410 C270 410 272 408 272 404 Z" fill="#ffffff"/>
+  </g>
+  <path d="M136 400 H166 M234 400 H264" stroke="#3ddc97" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- ball -->
+  <circle cx="200" cy="230" r="128" fill="url(#dball)"/>
+  <g clip-path="url(#dinside)" fill="none" stroke="#102a43" stroke-width="7" stroke-linecap="round">
+    <path d="M72 230 H132"/>
+    <path d="M268 230 H328"/>
+    <path d="M200 102 V168"/>
+    <path d="M200 296 V358"/>
+    <path d="M262 118 C228 170 228 290 262 342"/>
+  </g>
+  <!-- the left seam is the Rebound arrow: it comes back around -->
+  <path d="M138 342 C104 292 104 176 150 128" fill="none" stroke="#102a43" stroke-width="7" stroke-linecap="round"/>
+  <path d="M120 128 L152 126 L150 160" fill="none" stroke="#3ddc97" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="200" cy="230" r="128" fill="none" stroke="#102a43" stroke-width="7"/>
+
+  <!-- face, eyes on the ball coming down -->
+  <g>
+    <ellipse cx="168" cy="214" rx="19" ry="23" fill="#ffffff" stroke="#102a43" stroke-width="5"/>
+    <ellipse cx="232" cy="214" rx="19" ry="23" fill="#ffffff" stroke="#102a43" stroke-width="5"/>
+    <circle cx="172" cy="204" r="9" fill="#102a43"/>
+    <circle cx="236" cy="204" r="9" fill="#102a43"/>
+    <circle cx="175" cy="201" r="3" fill="#ffffff"/>
+    <circle cx="239" cy="201" r="3" fill="#ffffff"/>
+    <path d="M178 266 C192 280 210 280 224 266" fill="none" stroke="#102a43" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="146" cy="254" rx="11" ry="6" fill="#e8592a" opacity="0.45"/>
+    <ellipse cx="254" cy="254" rx="11" ry="6" fill="#e8592a" opacity="0.45"/>
+  </g>
+</g>
+<text x="72" y="150" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="96" font-weight="800" letter-spacing="-3" fill="#ffffff">Rebound</text>
+<text x="72" y="216" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="38" font-weight="700" fill="#ffffff">Every missed shot is a second chance.</text>
+<text x="72" y="264" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="23" font-weight="400" fill="#9fb3c8">Find the people who keep making free accounts on your product,</text>
+<text x="72" y="296" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="23" font-weight="400" fill="#9fb3c8">see what they use, and win them back as paying customers.</text>
+<rect x="72" y="322" width="152" height="38" rx="19" fill="#173a5e" stroke="#2b5179" stroke-width="2"/>
+<text x="90" y="348" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" font-weight="600" fill="#ffffff">Self-hosted</text>
+<rect x="236" y="322" width="163" height="38" rx="19" fill="#173a5e" stroke="#2b5179" stroke-width="2"/>
+<text x="254" y="348" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" font-weight="600" fill="#ffffff">MIT licensed</text>
+<rect x="411" y="322" width="354" height="38" rx="19" fill="#173a5e" stroke="#2b5179" stroke-width="2"/>
+<text x="429" y="348" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" font-weight="600" fill="#ffffff">Your data stays on your server</text>
+</svg>
