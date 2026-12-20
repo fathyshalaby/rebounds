@@ -1,0 +1,21 @@
+name: Feature request
+description: An idea that would make Rebound more useful.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The problem you'd like solved, in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: How you imagine it working. Rough is fine.
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Does it touch personal data?
+      description: Rebound stores as little as it can. If your idea needs more data, say what and why.
