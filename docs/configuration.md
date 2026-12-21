@@ -1,6 +1,6 @@
 # Configuration
 
-Rebound reads eleven settings from the environment. With Docker Compose they come from `.env`; without Docker, run with `node --env-file=.env` or set them however your host does.
+Rebound reads twelve settings from the environment. With Docker Compose they come from `.env`; without Docker, run with `node --env-file=.env` or set them however your host does.
 
 `npm run keys` prints fresh values for the four keys.
 
@@ -16,6 +16,7 @@ Rebound reads eleven settings from the environment. With Docker Compose they com
 | `REBOUND_AI_KEY` | no | Your AI provider's key | Turns on explanations. See [Explanations and offers](ai-and-offers.md). |
 | `REBOUND_AI_URL` | no | A web address, default `https://api.openai.com/v1` | Any OpenAI-compatible chat-completions endpoint. |
 | `REBOUND_AI_MODEL` | no | default `gpt-4o-mini` | The model to ask. It must support structured (JSON schema) answers. |
+| `REBOUND_STRIPE_KEY` | no | A Stripe secret key (`sk_...`) or restricted key (`rk_...`) | Lets the plan builder create plans in your Stripe account. See [Plans and price tests](plans-and-price-tests.md#create-in-stripe). |
 | `REBOUND_RETENTION_MONTHS` | no | 1 to 120, default `13` | Delete sign-ups not seen for this many months. See [Privacy and data](privacy.md). |
 
 If a setting is missing or too short, Rebound refuses to start and names it:

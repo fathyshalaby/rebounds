@@ -86,6 +86,28 @@ erDiagram
     text device_hash
     date day
   }
+  groups ||--o{ experiment_groups : "tested in"
+  experiments ||--o{ experiment_groups : "covers"
+  products ||--o{ created_plans : "sells"
+  experiments {
+    uuid id
+    text tier_name
+    numeric tier_price
+    text status "running or concluded"
+    timestamptz started_at
+  }
+  experiment_groups {
+    uuid experiment_id
+    uuid group_id
+    text variant "treatment or control"
+  }
+  created_plans {
+    uuid id
+    text name
+    text_array features
+    numeric monthly_price
+    text checkout_url
+  }
   users {
     uuid id
     text name
@@ -127,6 +149,11 @@ The schema is in [`migrations/`](../migrations/).
 | [`src/ai.ts`](../src/ai.ts) | The call to an OpenAI-compatible endpoint, with one retry when a draft gives the person away. |
 | [`src/advice.ts`](../src/advice.ts) | Settings, explanations and offers in the database, and the rules for showing an offer. |
 | [`src/offers.ts`](../src/offers.ts) | Suggested offers for each recommendation, and the rules an offer's form must meet. |
+| [`src/plans.ts`](../src/plans.ts) | Plan suggestions from feature use, everyday prices, and the plan form's rules. |
+| [`src/plans-ai.ts`](../src/plans-ai.ts) | The AI polish for suggested plans: renames and reprices, never adds features. |
+| [`src/stripe.ts`](../src/stripe.ts) | The two Stripe calls, with your own key: a product with a monthly price, and a payment link. |
+| [`src/experiments.ts`](../src/experiments.ts) | Price test proposals from explained groups, and the paid-rate maths. |
+| [`src/pricing.ts`](../src/pricing.ts) | Created plans and price tests in the database, and the every-third-group comparison split. |
 | [`src/team.ts`](../src/team.ts) | Sign-in, roles, teammates' passwords, products and their keys. |
 | [`src/db.ts`](../src/db.ts) | The database connection and the migration runner. |
 | [`public/rebound.js`](../public/rebound.js) | The browser snippet. No dependencies, no build step. |

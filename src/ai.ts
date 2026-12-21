@@ -26,7 +26,7 @@ export type DiagnosisResult = {
   confidence_note: string;
 };
 
-type Message = { role: "system" | "user" | "assistant"; content: string };
+export type Message = { role: "system" | "user" | "assistant"; content: string };
 
 /** A problem with the AI call, in words for the person who pressed the button. */
 export class AiError extends Error {}
@@ -66,12 +66,18 @@ function parse(raw: string): DiagnosisResult {
 }
 
 async function ask(ai: AiSettings, messages: Message[]): Promise<{ result: DiagnosisResult; raw: string }> {
+  const raw = await chatJson(ai, messages, RESPONSE_FORMAT);
+  return { result: parse(raw), raw };
+}
+
+/** One chat-completions call that asks for a structured answer; returns the raw JSON text. */
+export async function chatJson(ai: AiSettings, messages: Message[], responseFormat: unknown): Promise<string> {
   let res: Response;
   try {
     res = await fetch(`${ai.url.replace(/\/+$/, "")}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${ai.key}` },
-      body: JSON.stringify({ model: ai.model, messages, response_format: RESPONSE_FORMAT }),
+      body: JSON.stringify({ model: ai.model, messages, response_format: responseFormat }),
       signal: AbortSignal.timeout(60_000),
     });
   } catch {
@@ -85,7 +91,7 @@ async function ask(ai: AiSettings, messages: Message[]): Promise<{ result: Diagn
   const json = (await res.json().catch(() => null)) as { choices?: Array<{ message?: { content?: string } }> } | null;
   const raw = json?.choices?.[0]?.message?.content;
   if (!raw) throw new AiError("The AI returned an empty answer. Try again.");
-  return { result: parse(raw), raw };
+  return raw;
 }
 
 /**

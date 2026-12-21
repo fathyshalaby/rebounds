@@ -21,6 +21,7 @@ Every page you need to run the open-source core, from the first sign-up to a ser
 | [Upgrading](upgrading.md) | Move to a new version and write a database change. |
 | [Privacy and data](privacy.md) | Know exactly what is stored, and answer a deletion request. |
 | [Explanations and offers](ai-and-offers.md) | Learn why a group hasn't paid, and show it a plan that fits inside your product. |
+| [Plans and price tests](plans-and-price-tests.md) | Turn what groups use into plans, create them in Stripe, and test whether a new plan makes people pay. |
 | [Teams and products](teams-and-products.md) | Give your team their own sign-in, and run several products from one install. |
 
 ## Reference
