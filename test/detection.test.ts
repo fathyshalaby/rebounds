@@ -77,6 +77,15 @@ describe.skipIf(!TEST_DATABASE_URL)("smarter detection", () => {
     expect(accountsIn((await groups())[0])).toEqual(["a2", "a3"]);
   });
 
+  it("never links colleagues through a third, personal address on the same network", async () => {
+    await signup("a1", "browser-1", { ip: "81.2.69.10", setup: BERLIN, email: "anna@northpixel.com" });
+    await signup("a2", "browser-2", { ip: "81.2.69.11", setup: BERLIN, email: "carl.home@gmail.com" });
+    await signup("a3", "browser-3", { ip: "81.2.69.12", setup: BERLIN, email: "ben@northpixel.com" });
+    const found = await groups();
+    expect(found).toHaveLength(1);
+    expect(accountsIn(found[0])).toEqual(["a1", "a2"]);
+  });
+
   it("links throwaway addresses from one network even when the setup differs", async () => {
     await signup("a1", "browser-1", { ip: "81.2.69.10", setup: BERLIN, email: "q1@mailinator.com" });
     await signup("a2", "browser-2", { ip: "81.2.69.11", setup: PARIS, email: "q2@yopmail.com" });
@@ -159,6 +168,16 @@ describe.skipIf(!TEST_DATABASE_URL)("smarter detection", () => {
     const rows = await sql`select account_id, network_hash, setup_hash from signups`;
     expect(rows).toEqual([{ account_id: "recent", network_hash: null, setup_hash: null }]);
   });
+
+  it("cleans up any number of expired sign-ups at once, and still wipes network clues", async () => {
+    await sql`
+      insert into signups (account_id, device_hash, network_hash, created_at, last_seen_at)
+      select 'old-' || i, 'device-' || i, 'net', now() - interval '500 days', now() - interval '500 days'
+      from generate_series(1, 70000) i`;
+    await sql`insert into signups (account_id, device_hash, network_hash, created_at) values ('kept', 'd', 'net', now() - interval '40 days')`;
+    expect(await purgeExpired(sql, 13)).toBe(70000);
+    expect(await sql`select account_id, network_hash from signups`).toEqual([{ account_id: "kept", network_hash: null }]);
+  }, 60_000);
 
   it("stores the network and setup only scrambled, and only when told to trust the proxy", async () => {
     await signup("a1", "browser-1", { ip: "81.2.69.10", setup: BERLIN });

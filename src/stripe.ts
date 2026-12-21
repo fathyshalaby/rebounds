@@ -82,7 +82,7 @@ export async function createStripePlan(
       metadata: { created_by: "rebound", features: plan.features.join(",").slice(0, 500) },
       default_price_data: {
         currency: plan.currency,
-        unit_amount: toMinorUnits(plan.monthly_price),
+        unit_amount: toMinorUnits(plan.monthly_price, plan.currency),
         recurring: { interval: "month" },
       },
       expand: ["default_price"],

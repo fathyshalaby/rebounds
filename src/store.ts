@@ -10,7 +10,13 @@ const SIGNUP_LOCK = 4_120_002;
 /** A group keeps at most this many feature names, so a script can't bloat the row. */
 export const MAX_FEATURES = 50;
 
-const STATUS_RANK: Record<GroupStatus, number> = { open: 0, legitimate: 1, contacted: 2, converted: 3 };
+/**
+ * When two groups merge, the further-along status wins. The owner's "real shared use" ranks
+ * above "contacted", so a merge never undoes it or brings back an offer it switched off.
+ */
+const STATUS_RANK: Record<GroupStatus, number> = { open: 0, contacted: 1, legitimate: 2, converted: 3 };
+/** Deletes run in slices of this many ids, under Postgres's limit on query parameters. */
+const BATCH = 5_000;
 
 export type SignupResult = "known" | "new" | "linked";
 
@@ -93,7 +99,11 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
           where m.network_hash = ${network} and m.kept_apart is null and m.product_id is not distinct from ${product}::uuid and m.device_hash <> ${input.deviceHash}
             and m.created_at > now() - interval '60 days'
             and ((${setup}::text is not null and m.setup_hash = ${setup}) or (${throwaway} and m.email_throwaway))
-            and (${domain}::text is null or split_part(m.email_masked, '@', 2) <> ${domain})
+            and (${domain}::text is null or (
+              split_part(m.email_masked, '@', 2) <> ${domain}
+              and not exists (
+                select 1 from signups c
+                where m.group_id is not null and c.group_id = m.group_id and split_part(c.email_masked, '@', 2) = ${domain})))
           order by m.created_at desc limit 1`;
         match = (m?.id as string | undefined) ?? null;
       }
@@ -124,6 +134,11 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
       const gone = a?.id === target ? b : a;
       const status =
         STATUS_RANK[gone!.status as GroupStatus] > STATUS_RANK[keep!.status as GroupStatus] ? gone!.status : keep!.status;
+      // An explanation that advised no offer for either side still holds for the whole group.
+      await tx`
+        update offers set live = false, updated_at = now()
+        where group_id = ${target} and live
+          and exists (select 1 from diagnoses d where d.group_id = ${other} and d.offer_type in ('throttle', 'do nothing'))`;
       await tx`update signups set group_id = ${target} where group_id = ${other}`;
       await tx`
         update groups set status = ${status as string}, feature_usage = ${tx.json(
@@ -211,13 +226,29 @@ export async function keepApart(sql: Sql, signupId: string): Promise<boolean> {
   });
 }
 
+/**
+ * Deletes sign-ups, then the offer views and accepts of any browser no longer behind a
+ * sign-up in that product, then rebuilds the groups they were in.
+ */
 async function removeSignups(tx: Tx, ids: string[]): Promise<number> {
-  if (ids.length === 0) return 0;
-  const groups = await tx`
-    select distinct group_id from signups where id in ${tx(ids)} and group_id is not null`;
-  const removed = await tx`delete from signups where id in ${tx(ids)} returning id`;
-  for (const g of groups) await regroup(tx, g.group_id as string);
-  return removed.length;
+  const groups = new Set<string>();
+  let removed = 0;
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const gone = await tx`
+      delete from signups where id in ${tx(ids.slice(i, i + BATCH))} returning group_id, device_hash`;
+    removed += gone.length;
+    for (const row of gone) if (row.group_id) groups.add(row.group_id as string);
+    const devices = [...new Set(gone.map((row) => row.device_hash as string))];
+    if (devices.length > 0) {
+      await tx`
+        delete from offer_events e using groups g
+        where e.group_id = g.id and e.device_hash in ${tx(devices)}
+          and not exists (
+            select 1 from signups s where s.device_hash = e.device_hash and s.product_id is not distinct from g.product_id)`;
+    }
+  }
+  for (const id of groups) await regroup(tx, id);
+  return removed;
 }
 
 /** Deletes everything kept about one account, for a deletion request. Returns how many sign-ups went. */
@@ -231,17 +262,19 @@ export async function forgetAccount(sql: Sql, productId: ProductId, accountId: s
 }
 
 /**
- * Daily clean-up: deletes sign-ups not seen for `months` months and wipes network and
- * browser-setup fingerprints older than 30 days. Returns how many sign-ups were deleted.
+ * Daily clean-up: wipes network and browser-setup fingerprints older than 30 days, deletes
+ * sign-ups not seen for `months` months, and offer views and accepts older than that.
+ * Returns how many sign-ups were deleted.
  */
 export async function purgeExpired(sql: Sql, months: number): Promise<number> {
   return sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(${SIGNUP_LOCK})`;
-    const rows = await tx`select id from signups where last_seen_at < now() - make_interval(months => ${months})`;
-    const removed = await removeSignups(tx, rows.map((r) => r.id as string));
     await tx`
       update signups set network_hash = null, setup_hash = null
       where created_at < now() - interval '30 days' and (network_hash is not null or setup_hash is not null)`;
+    const rows = await tx`select id from signups where last_seen_at < now() - make_interval(months => ${months})`;
+    const removed = await removeSignups(tx, rows.map((r) => r.id as string));
+    await tx`delete from offer_events where day < current_date - make_interval(months => ${months})`;
     return removed;
   });
 }

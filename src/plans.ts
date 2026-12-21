@@ -185,8 +185,19 @@ export const createPlanSchema = z.object({
 
 export type CreatePlanInput = z.infer<typeof createPlanSchema>;
 
-/** Stripe takes amounts in the smallest currency unit: €19.90 -> 1990. */
-export function toMinorUnits(amount: number): number {
+/** Currencies Stripe counts in whole units: ¥1990 is sent as 1990. */
+const ZERO_DECIMAL = new Set(["BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "VND", "VUV", "XAF", "XOF", "XPF"]);
+/** Currencies Stripe counts in thousandths, whose last digit must be 0. */
+const THREE_DECIMAL = new Set(["BHD", "JOD", "KWD", "OMR", "TND"]);
+/** Whole units Stripe still takes as hundredths, ending in 00. */
+const WHOLE_IN_HUNDREDTHS = new Set(["ISK", "UGX"]);
+
+/** Stripe takes amounts in the currency's smallest unit: €19.90 -> 1990, ¥1990 -> 1990. */
+export function toMinorUnits(amount: number, currency: string): number {
+  const code = currency.toUpperCase();
+  if (ZERO_DECIMAL.has(code)) return Math.round(amount);
+  if (WHOLE_IN_HUNDREDTHS.has(code)) return Math.round(amount) * 100;
+  if (THREE_DECIMAL.has(code)) return Math.round(Math.round(amount * 1000) / 10) * 10;
   return Math.round(amount * 100);
 }
 

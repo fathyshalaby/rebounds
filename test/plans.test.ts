@@ -205,8 +205,15 @@ describe("Stripe helpers", () => {
   });
 
   it("converts to cents without float drift", () => {
-    expect(toMinorUnits(19.9)).toBe(1990);
-    expect(toMinorUnits(0.29)).toBe(29);
+    expect(toMinorUnits(19.9, "eur")).toBe(1990);
+    expect(toMinorUnits(0.29, "EUR")).toBe(29);
+  });
+
+  it("uses each currency's smallest unit, so yen and won are not charged a hundred times over", () => {
+    expect(toMinorUnits(1990, "JPY")).toBe(1990);
+    expect(toMinorUnits(5000.4, "krw")).toBe(5000);
+    expect(toMinorUnits(12.345, "KWD")).toBe(12350);
+    expect(toMinorUnits(990.5, "ISK")).toBe(99100);
   });
 
   it("validates a plan before creating it", () => {

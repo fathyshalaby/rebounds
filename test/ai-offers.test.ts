@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import type { Sql } from "../src/db.js";
 import { DIAGNOSIS_PROMPT_VERSION } from "../src/prompts.js";
+import { purgeExpired } from "../src/store.js";
 import { TEST_DATABASE_URL, testConfig, testDb } from "./support.js";
 
 type Answer = { status?: number; content?: Record<string, string> };
@@ -228,6 +229,45 @@ describe.skipIf(!TEST_DATABASE_URL)("AI explanations and offers", () => {
       // Not even when written to the database directly.
       await expect(sql`update offers set live = true where group_id = ${id}`).rejects.toThrow();
       expect((await post(`/admin/groups/${id}/offer`, owner, LIVE_OFFER)).status).toBe(400);
+    });
+
+    it("keeps the owner's real-shared-use decision when a new sign-up joins two groups", async () => {
+      const offered = await makeGroup();
+      await post(`/admin/groups/${offered}/offer`, owner, LIVE_OFFER);
+      await post(`/admin/groups/${offered}`, owner, { status: "contacted" });
+      await signup("acct_team_one", "device-team-laptop", "one@studio-north.io");
+      await signup("acct_team_two", "device-team-laptop", "two@studio-north.io");
+      const [shared] = await sql`select id from groups where id <> ${offered}`;
+      await post(`/admin/groups/${shared!.id as string}`, owner, { status: "legitimate" });
+
+      await signup("acct_bridge", "device-team-laptop", "lena.smith@gmail.com");
+      const merged = await sql`select status from groups`;
+      expect(merged.map((g) => g.status)).toEqual(["legitimate"]);
+      expect((await offerFor("device-team-laptop")).offer).toBeNull();
+      expect((await offerFor("device-9f8e7d6c5b4a")).offer).toBeNull();
+    });
+
+    it("forgets a person's offer views when they ask to be deleted, and old views after the retention period", async () => {
+      const id = await makeGroup();
+      await signup("acct_lena_third", "device-lena-phone", "lena.smith@gmail.com");
+      await post(`/admin/groups/${id}/offer`, owner, LIVE_OFFER);
+      await offerFor("device-lena-phone");
+      await offerFor("device-9f8e7d6c5b4a");
+      expect((await sql`select count(*)::int as n from offer_events`)[0]!.n).toBe(2);
+
+      const res = await app.request("/api/public/forget", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${config.serverKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ account_id: "acct_lena_third" }),
+      });
+      expect(await res.json()).toEqual({ ok: true, removed: 1 });
+      expect((await sql`select count(*)::int as n from groups`)[0]!.n).toBe(1);
+      expect((await sql`select count(*)::int as n from offer_events`)[0]!.n).toBe(1);
+
+      await sql`update offer_events set day = current_date - 500`;
+      await purgeExpired(sql, 13);
+      expect((await sql`select count(*)::int as n from offer_events`)[0]!.n).toBe(0);
+      expect((await sql`select count(*)::int as n from groups`)[0]!.n).toBe(1);
     });
 
     it("stops the offer once the group pays", async () => {

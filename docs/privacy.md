@@ -43,7 +43,7 @@ Only when you press **Explain**, and only if you set `REBOUND_AI_KEY`: the group
 
 ## Offers
 
-`offer_events` counts views and accepts per group, browser fingerprint and day. An offer's answer to the browser holds only its copy and checkout link.
+`offer_events` counts views and accepts per group, browser fingerprint and day, for the retention period. A deletion request removes them for that browser unless another account in the same product still uses it. An offer's answer to the browser holds only its copy and checkout link.
 
 ## What the person signing up can see
 
