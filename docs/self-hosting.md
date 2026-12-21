@@ -1,6 +1,6 @@
 # Self-hosting
 
-Your court, your rules: Rebound runs anywhere Node.js and PostgreSQL run, and your data never leaves it.
+Rebound runs anywhere Node.js and PostgreSQL run, and your data never leaves your server.
 
 ## What it needs
 

@@ -23,7 +23,7 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 - New settings `REBOUND_TRUST_PROXY` and `REBOUND_RETENTION_MONTHS`.
 - The playbook: full documentation in [`docs/`](docs/README.md), covering getting started, integration, how grouping works, self-hosting, configuration, upgrading, privacy, the API, architecture and an FAQ.
 - `npm run demo` loads 18 made-up sign-ups into a test install, so you can try the admin screen before adding the snippet.
-- A demo video, Boards the mascot, light and dark banners and a social preview image in `assets/`.
+- A demo video, light and dark banners and a social preview image in `assets/`.
 - Contributing guide, security policy, code of conduct, and issue and pull request templates.
 
 ### Fixed
