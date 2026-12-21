@@ -19,7 +19,7 @@ For each sign-up, the `signups` table holds:
 | `group_id` | The group it belongs to, if any. | The retention period |
 | `paid_at`, `paid_monthly` | When your server reported a payment, and the amount you sent. | The retention period |
 | `imported_at` | When you brought in the account as an existing user. Empty for new sign-ups. | The retention period |
-| `created_at`, `last_seen_at` | When it signed up, and when it last signed up again. | The retention period |
+| `created_at`, `last_seen_at` | When it signed up, and when your product last reported it. | The retention period |
 
 For each group, the `groups` table holds a label, a status, your note and the feature counts.
 
@@ -67,6 +67,8 @@ curl -X POST https://rebound.yourcompany.com/api/public/forget \
   -d '{"account_id": "user_123"}'
 # {"ok":true,"removed":1}
 ```
+
+Then stop reporting that account to Rebound, or the next sign-in records it again.
 
 If you only have their email address, you can't search for it directly, because it isn't stored. Look up their account id in your own product's database first.
 

@@ -54,9 +54,9 @@ No Docker? See [Running without Docker](docs/self-hosting.md#running-without-doc
 ```html
 <script src="https://rebound.yourcompany.com/rebound.js" data-key="rb_pub_..." data-consent="wait"></script>
 <script>
-  // Once the visitor has agreed in your cookie banner; nothing is stored or sent before:
-  Rebound.consent(true);
-  // After someone creates an account:
+  // Call this from your cookie banner; nothing is stored or sent before the visitor agrees:
+  function onCookieAnswer(agreed) { Rebound.consent(agreed); }
+  // After someone creates an account, and each time they sign in:
   Rebound.signup(user.id, user.email);
 </script>
 ```

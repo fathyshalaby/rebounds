@@ -33,7 +33,7 @@ function names({ company, product, retentionMonths }: PackDetails) {
 /** The paragraph for the customer's own privacy notice. */
 export function privacyNotice(details: PackDetails): string {
   const { company, product, kept } = names(details);
-  return `To keep our free plan fair and to offer plans that fit how people use ${product}, ${company} uses Rebound, software on our own servers that recognises when several free accounts probably belong to one person. It records your account ID, a masked and scrambled form of your email address, the dates you signed up and signed in, the features you use, the offers you see and whether you pay. If you agree, it also stores a random identifier in your browser and, for 30 days, a scrambled form of your network neighbourhood and browser settings. Your full email address and your network address are never stored. Based on this we may show or send you an offer, and its price may be tailored to you. Nobody is blocked or refused automatically. Records are deleted ${kept} after your last visit, or sooner if you ask. You can object, ask for your data or ask us to delete it at any time: [your contact address].`;
+  return `To keep our free plan fair and to offer plans that fit how people use ${product}, ${company} uses Rebound, software on our own servers that recognises when several free accounts probably belong to one person. It records your account ID, a masked and scrambled form of your email address, the dates you signed up and signed in, the features you use, the offers you see and whether you pay. If you agree, it also stores a random identifier in your browser and, for 30 days, a scrambled form of your network neighbourhood and browser settings. Your full email address and your network address are never stored. Based on this we may show or send you an offer, and its price may be tailored to you. Nobody is blocked or refused automatically. Records are deleted ${kept} after we last recorded you using ${product} (or after we added your account to the list, if you haven't used it since), or sooner if you ask. You can object, ask for your data or ask us to delete it at any time: [your contact address].`;
 }
 
 export function privacyPack(details: PackDetails): PackSection[] {
@@ -72,9 +72,9 @@ export function privacyPack(details: PackDetails): PackSection[] {
         "From the browser, once the visitor has given permission (the install code waits for it unless you switch that off): a random identifier, and a scrambled code of the network neighbourhood and browser settings that is wiped after 30 days.",
         "From use of the product: names of features, offers seen or clicked, and whether the account pays.",
         aiHost
-          ? `Fixed rules, not AI, decide which accounts are grouped. When someone asks for it, AI at ${aiHost} suggests why a group doesn't pay and drafts a message. It sees counts, dates, feature names, prices and your product description, never emails or account IDs.`
+          ? `Fixed rules, not AI, decide which accounts are grouped. When someone asks for it, AI at ${aiHost} suggests why a group doesn't pay and drafts a message. It sees counts, dates, how the accounts are linked, feature names and use, your prices, and your company's and product's name and description, never emails or account IDs.`
           : "Fixed rules, not AI, decide which accounts are grouped. AI is switched off.",
-        `Kept for ${kept} after the last visit, then deleted automatically.`,
+        `Kept for ${kept} after Rebound last heard from the account, or after you sent it if it never did, then deleted automatically.`,
       ],
     },
     {
@@ -82,9 +82,9 @@ export function privacyPack(details: PackDetails): PackSection[] {
       points: [
         `Why it is needed: [for example, how many repeat accounts ${product} sees and what they cost].`,
         "Why less data wouldn't do: matching needs something that stays the same between accounts. Scrambled codes are used in place of the data itself wherever that is enough.",
-        `A lighter option: ${company} can send only account IDs and emails from its own server and leave the browser script out. Nothing is then stored in anyone's browser, but fewer repeat accounts are found.`,
+        `A lighter option: ${company} can send only account IDs and emails from its own server, at sign-up and each sign-in, and leave the browser script out. Nothing is then stored in anyone's browser, but fewer repeat accounts are found.`,
         "What users expect: [say whether your terms limit people to one free account, and how your privacy notice explains this].",
-        "What people can do: object, get a copy, or have their record deleted, which also takes them out of their group.",
+        "What people can do: object, get a copy, or have their record deleted, which also takes them out of their group. For someone who objects, delete the record and stop sending that account to Rebound, or it is recorded again at the next sign-in.",
       ],
     },
     {
@@ -162,14 +162,14 @@ export function privacyPack(details: PackDetails): PackSection[] {
           [
             "Recipients",
             aiHost
-              ? `[Your hosting provider]; ${aiHost} (group shape only, no personal details)`
+              ? `[Your hosting provider]; ${aiHost} (counts, dates, links between accounts, feature use, prices, and your company and product description; no emails or account IDs)`
               : "[Your hosting provider]",
           ],
           [
             "Countries outside the EEA",
             "[None, or which ones and with which safeguards]",
           ],
-          ["Deleted after", `${kept} without a visit; network and browser codes after 30 days`],
+          ["Deleted after", `${kept} after the account was last heard from or sent; network and browser codes after 30 days`],
           [
             "Security",
             "Scrambled codes in place of emails, browser identifiers and network addresses; personal sign-ins with roles; [encrypted connection, backups, who has access to the server]",
@@ -183,7 +183,7 @@ export function privacyPack(details: PackDetails): PackSection[] {
       points: [
         "The paragraph above is in your privacy notice.",
         "Your permission banner covers the random browser identifier, and your developer has connected the visitor's answer to Rebound.",
-        "Your developer passes on deletion requests automatically, or someone does it by hand on the admin screen.",
+        "Your developer passes on deletion requests automatically, or someone does it by hand on the admin screen. Accounts of people who objected are no longer sent.",
         "Someone reads every AI-written offer before it is sent.",
         "Nobody loses access only because Rebound grouped their accounts.",
         "Your adviser has checked these documents.",

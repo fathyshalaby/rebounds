@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../src/app.js";
 import type { Sql } from "../src/db.js";
-import { IMPORT_BATCH, parseAccountList } from "../src/import.js";
+import { decodeList, IMPORT_BATCH, parseAccountList } from "../src/import.js";
 import { purgeExpired } from "../src/store.js";
 import { TEST_DATABASE_URL, testConfig, testDb } from "./support.js";
 
@@ -19,6 +19,28 @@ describe("reading a list of existing users", () => {
     expect(parseAccountList("u1,ada@example.com").accounts).toEqual([{ account_id: "u1", email: "ada@example.com" }]);
     expect(parseAccountList("u1,Ada,ada@example.com").problem).toMatch(/account_id/);
     expect(parseAccountList("").problem).toMatch(/empty/);
+  });
+
+  it("takes the real id column even when a name column comes first", () => {
+    const list = parseAccountList("User,Account ID,Email\nAda Lovelace,u1,ada@x.com\n");
+    expect(list.accounts).toEqual([{ account_id: "u1", email: "ada@x.com" }]);
+    expect(list.ignoredColumns).toEqual(["User"]);
+    expect(parseAccountList("Account,User ID,Email\nAcme,u1,a@x.com\nAcme,u2,b@x.com\n").accounts).toHaveLength(2);
+  });
+
+  it("skips the line some spreadsheets add to name the separator", () => {
+    expect(parseAccountList("sep=;\r\nid;email\r\nu1;ada@x.com\r\n").accounts).toEqual([{ account_id: "u1", email: "ada@x.com" }]);
+  });
+
+  it("keeps the email when only a repeated line has it", () => {
+    expect(parseAccountList("id,email\nu1,\nu1,ada@x.com\n").accounts).toEqual([{ account_id: "u1", email: "ada@x.com" }]);
+  });
+
+  it("reads a spreadsheet's Unicode text, and refuses a file that isn't text", () => {
+    const text = "id\temail\nu1\tada@x.com\n";
+    const utf16 = new Uint8Array(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]));
+    expect(parseAccountList(decodeList(utf16)).accounts).toEqual([{ account_id: "u1", email: "ada@x.com" }]);
+    expect(parseAccountList("id,email\nu\u00001,ada@x.com").problem).toMatch(/CSV/);
   });
 });
 
@@ -158,6 +180,79 @@ describe.skipIf(!TEST_DATABASE_URL)("bringing in accounts from your own system",
     expect((await row("second")).group_id).toBe((await row("first")).group_id);
   });
 
+  it("links an existing user whose second account came before their own first visit", async () => {
+    await bring([{ account_id: "old", email: "o@x.com" }]);
+    await signup("again", "d1", "z@w.com");
+    await signup("old", "d1");
+    expect(await row("old")).toMatchObject({ kept_apart: null });
+    expect((await row("old")).group_id).not.toBeNull();
+    expect((await row("again")).group_id).toBe((await row("old")).group_id);
+  });
+
+  it("doesn't call two accounts with one mailbox two people", async () => {
+    await bring([
+      { account_id: "a", email: "sam@gmail.com" },
+      { account_id: "b", email: "s.am@gmail.com" },
+    ]);
+    await signup("a", "d1");
+    await signup("b", "d1");
+    await signup("c", "d1", "new@y.com");
+    expect(await row("b")).toMatchObject({ kept_apart: null });
+    await post("/api/public/forget", { account_id: "a" }, server);
+    expect((await row("b")).group_id).not.toBeNull();
+    expect((await row("c")).group_id).toBe((await row("b")).group_id);
+  });
+
+  it("uses the email the browser sends for an account that came without one", async () => {
+    await signup("first", "d1", "sam@gmail.com");
+    await bring([{ account_id: "second" }], false);
+    await signup("second", "d2", "s.am@gmail.com");
+    expect((await row("second")).email_masked).toBe("s•••@gmail.com");
+    expect((await row("second")).group_id).not.toBeNull();
+    expect((await row("second")).group_id).toBe((await row("first")).group_id);
+  });
+
+  it("doesn't group colleagues by network when only the server sent the email", async () => {
+    const visit = (account_id: string, device: string, email?: string) =>
+      post(
+        "/api/public/signup",
+        { key: config.publicKey, account_id, device, email, setup: { tz: "Europe/Vienna", lang: "de", screen: "1440x900" } },
+        { "X-Forwarded-For": "203.0.113.7", "User-Agent": "Mozilla/5.0 (Macintosh) Chrome/140" },
+      );
+    await visit("anna", "d1", "anna@northpixel.com");
+    await bring([{ account_id: "ben", email: "ben@northpixel.com" }], false);
+    await visit("ben", "d2");
+    expect((await row("ben")).group_id).toBeNull();
+  });
+
+  it("keeps an earlier network link when a missing email arrives", async () => {
+    const visit = (account_id: string, device: string, email?: string) =>
+      post(
+        "/api/public/signup",
+        { key: config.publicKey, account_id, device, email, setup: { tz: "Europe/Vienna", lang: "de", screen: "1440x900" } },
+        { "X-Forwarded-For": "203.0.113.7", "User-Agent": "Mozilla/5.0 (Macintosh) Chrome/140" },
+      );
+    await visit("m1", "d1", "m1@gmail.com");
+    await visit("s", "d2");
+    const link = (await row("s")).matched_signup;
+    expect(link).toBe((await row("m1")).id);
+    await visit("m2", "d3", "m2@gmail.com");
+    await bring([{ account_id: "e", email: "sam@gmail.com" }]);
+    await bring([{ account_id: "s", email: "s.am@gmail.com" }]);
+    expect((await row("s")).matched_signup).toBe(link);
+  });
+
+  it("counts sending a new account again as use, but not sending an existing user's again", async () => {
+    await bring([{ account_id: "new" }], false);
+    await bring([{ account_id: "old" }]);
+    await sql`update signups set last_seen_at = now() - interval '10 months'`;
+    await bring([{ account_id: "new" }], false);
+    await bring([{ account_id: "old" }]);
+    const days = await sql`select account_id, (now()::date - last_seen_at::date) as days from signups order by account_id`;
+    expect(days[0]!.days).toBe(0);
+    expect(days[1]!.days).toBeGreaterThan(200);
+  });
+
   it("deletes one account on request", async () => {
     await bring([
       { account_id: "a", email: "sam@gmail.com" },
@@ -175,6 +270,8 @@ describe.skipIf(!TEST_DATABASE_URL)("bringing in accounts from your own system",
     expect((await post("/api/public/import", extra, server)).status).toBe(400);
     const many = Array.from({ length: IMPORT_BATCH + 1 }, (_, i) => ({ account_id: `u${i}` }));
     expect((await post("/api/public/import", { existing: true, accounts: many }, server)).status).toBe(400);
+    const odd = { existing: true, accounts: [{ account_id: "a\u0000b" }] };
+    expect((await post("/api/public/import", odd, server)).status).toBe(400);
     expect(await sql`select 1 from signups`).toHaveLength(0);
   });
 
@@ -193,6 +290,11 @@ describe.skipIf(!TEST_DATABASE_URL)("bringing in accounts from your own system",
     expect(page).toContain("name");
     expect(page).not.toContain("Secret");
     expect((await row("u2")).group_id).toBe((await row("u1")).group_id);
+    expect(page).toContain("belongs with another account");
+    // The same list again: nothing new, and no claim that there are no repeats.
+    const again = await (await upload("id,email\nu1,sam@gmail.com\nu2,s.am@gmail.com\n")).text();
+    expect(again).toContain("2 already here");
+    expect(again).not.toContain("No repeats among them");
   });
 
   it("explains a list it can't read, and lets only the owner and admins upload", async () => {

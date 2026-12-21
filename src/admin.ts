@@ -217,7 +217,7 @@ export function adminPage(props: {
         ? ""
         : "problem" in upload
           ? html`<p class="error" role="alert">${upload.problem}</p>`
-          : html`<p class="saved" role="status">${upload.counts.added} ${upload.counts.added === 1 ? "account" : "accounts"} added${upload.counts.known > 0 ? `, ${upload.counts.known} already here` : ""}. ${upload.counts.linked > 0 ? `${upload.counts.linked} of them ${upload.counts.linked === 1 ? "belongs" : "belong"} with another account.` : "No repeats among them so far."}${upload.list.skipped > 0 ? ` ${upload.list.skipped} repeated or incomplete lines left out.` : ""}${upload.list.ignoredColumns.length > 0 ? ` Not kept: ${upload.list.ignoredColumns.join(", ")}.` : ""}</p>`}
+          : html`<p class="saved" role="status">${upload.counts.added} ${upload.counts.added === 1 ? "account" : "accounts"} added${upload.counts.known > 0 ? `, ${upload.counts.known} already here` : ""}. ${upload.counts.linked > 0 ? `${upload.counts.linked} of them ${upload.counts.linked === 1 ? "belongs" : "belong"} with another account.` : upload.counts.added > 0 ? "No repeats among them so far." : ""}${upload.list.skipped > 0 ? ` ${upload.list.skipped} repeated or incomplete lines left out.` : ""}${upload.list.ignoredColumns.length > 0 ? ` Not kept: ${upload.list.ignoredColumns.join(", ")}.` : ""}</p>`}
       ${forgotten !== null
         ? html`<p class="saved" role="status">${forgotten > 0 ? "Deleted everything kept about that account." : "No sign-up has that account id. Nothing was deleted."}</p>`
         : ""}
@@ -232,7 +232,7 @@ export function adminPage(props: {
         ? html`<div class="empty">
             ${filter
               ? html`No groups marked “${STATUS_LABEL[filter]}”.`
-              : html`No groups yet. Add the snippet to your sign-up page and call <code>Rebound.signup(accountId, email)</code> after each new account. Groups appear here once two accounts share a browser or mailbox.`}
+              : html`No groups yet. Add the snippet to your sign-up page and call <code>Rebound.signup(accountId, email)</code> after each new account and sign-in. Groups appear here once two accounts share a browser or mailbox.`}
           </div>`
         : groups.map(
             (g) => html`<article class="group" id="g-${g.id}">

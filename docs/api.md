@@ -101,7 +101,7 @@ Accounts from your own system, without a browser. See [Accounts from your own sy
 | `existing` | `true` for people who already use your product, `false` for new sign-ups. |
 | `accounts` | 1 to 500 objects with `account_id` (1 to 200 characters) and, optionally, `email` (up to 320). Any other field is refused with `400`. |
 
-Reply: `200 {"ok": true, "added": 480, "known": 20, "linked": 35}`. `known` were here already; `linked` belong with another account.
+Reply: `200 {"ok": true, "added": 480, "known": 20, "linked": 35}`. `known` were here already; `linked` belong with another account. Sending an account again fills in a missing email; with `"existing": false` it also counts as a sign of use.
 
 ### `GET /api/groups`
 
@@ -200,5 +200,5 @@ Errors come back as JSON: `{"error": "..."}`.
 | `400` | The body is missing a field or a field breaks its rules. |
 | `401` | The server key is missing or wrong. |
 | `404` | On public endpoints: the public key is wrong. On `/paid`: no sign-up with that `account_id`. |
-| `413` | The body is over 8 KB. |
+| `413` | The body is over 8 KB (1 MB for `/import`). |
 | `503` | The database didn't answer. Details go to the server log, not the reply. |

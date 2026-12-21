@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import type { TransactionSql } from "postgres";
 
+import { isWorkEmail } from "./clues.js";
 import type { Sql } from "./db.js";
 import type { GroupStatus } from "./signals.js";
 
@@ -35,8 +36,6 @@ export type SignupInput = {
   /** Fingerprint of the browser setup, or null. */
   setupHash?: string | null;
   throwaway?: boolean;
-  /** The company domain when the address is a work address, else null. */
-  workDomain?: string | null;
 };
 
 type Tx = TransactionSql;
@@ -64,7 +63,6 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
     const device = input.deviceHash;
     const network = input.networkHash ?? null;
     const setup = input.setupHash ?? null;
-    const domain = input.workDomain ?? null;
 
     const [known] = await tx`
       update signups set last_seen_at = now()
@@ -74,24 +72,34 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
     if (known) {
       const id = known.id as string;
       let groupId = known.group_id as string | null;
-      if (known.device_hash === null && (known.imported_at !== null || known.settled)) {
-        // An existing user's first visit since their account was sent. If another account already
-        // uses this browser, both are in use, so the browser doesn't link them.
-        const [other] = await tx`
-          select 1 from signups
-          where device_hash = ${device} and id <> ${id} and product_id is not distinct from ${product}::uuid limit 1`;
-        await tx`update signups set device_hash = ${device} where id = ${id}`;
-        if (other) {
+      let email = known.email_hash as string | null;
+      if (known.device_hash === null) {
+        // The first visit of an account your server sent. An email it came without is filled in.
+        if (email === null && input.emailHash) {
+          email = input.emailHash;
+          await tx`
+            update signups set email_hash = ${email}, email_masked = ${input.emailMasked}, email_throwaway = ${input.throwaway ?? false}
+            where id = ${id}`;
+        }
+        if (known.imported_at !== null || known.settled) {
+          // Someone who already uses your product, so the network they are on says nothing. If
+          // another account in real use has this browser, two people share it; a new account
+          // there is the same person's.
+          await tx`update signups set device_hash = ${device} where id = ${id}`;
           await tx`
             update signups set kept_apart = 'in_use_together', kept_apart_at = now()
-            where id = ${id} and kept_apart is null`;
+            where id = ${id} and kept_apart is null and exists (
+              select 1 from signups o
+              where o.device_hash = ${device} and o.id <> ${id} and o.product_id is not distinct from ${product}::uuid
+                and (o.imported_at is not null or o.created_at < now() - interval '7 days')
+                and (${email}::text is null or o.email_hash is distinct from ${email}))`;
+        } else {
+          // A new account your server reported a moment before its browser did.
+          await tx`
+            update signups set device_hash = ${device}, network_hash = ${network}, setup_hash = ${setup}
+            where id = ${id}`;
         }
-      } else if (known.device_hash === null) {
-        // A new account your server reported a moment before its browser did.
-        await tx`
-          update signups set device_hash = ${device}, network_hash = ${network}, setup_hash = ${setup}
-          where id = ${id}`;
-        groupId = (await linkSignup(tx, id, domain)) ?? groupId;
+        groupId = (await linkSignup(tx, id)) ?? groupId;
       }
       if (groupId) {
         const split = await tx`
@@ -101,7 +109,7 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
             and not exists (
               select 1 from signups o
               where o.group_id = ${groupId} and o.id <> n.id and n.email_hash is not null and o.email_hash = n.email_hash)
-            and (${known.email_hash as string | null}::text is null or n.email_hash is distinct from ${known.email_hash as string | null})
+            and (${email}::text is null or n.email_hash is distinct from ${email})
           returning n.id`;
         if (split.length > 0) await regroup(tx, groupId);
         else await tx`update groups set updated_at = now() where id = ${groupId}`;
@@ -114,17 +122,18 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
       values (${product}::uuid, ${input.accountId}, ${device}, ${input.emailHash}, ${input.emailMasked},
               ${network}, ${setup}, ${input.throwaway ?? false})
       returning id`;
-    return (await linkSignup(tx, signup!.id as string, domain)) ? "linked" : "new";
+    return (await linkSignup(tx, signup!.id as string)) ? "linked" : "new";
   });
 }
 
-export type ImportedAccount = Pick<SignupInput, "accountId" | "emailHash" | "emailMasked" | "throwaway" | "workDomain">;
+export type ImportedAccount = Pick<SignupInput, "accountId" | "emailHash" | "emailMasked" | "throwaway">;
 export type ImportCounts = { added: number; known: number; linked: number };
 
 /**
  * Accounts your own system sent, without a browser. `existing` marks people who already use
- * your product. Sending an account again changes nothing, except that a missing email is
- * filled in; it does not prolong how long the record is kept.
+ * your product. Sending an account again adds nothing, except that a missing email is filled
+ * in. Only a repeat with `existing` false, which your product sends at sign-in, counts as use;
+ * uploading the same list again doesn't prolong how long records are kept.
  */
 export async function importAccounts(
   sql: Sql,
@@ -159,6 +168,9 @@ export async function importAccounts(
           where account_id in ${tx(list.map((a) => a.accountId))} and product_id is not distinct from ${productId}::uuid`
       ).map((r) => [r.account_id as string, r]),
     );
+    if (!existing && here.size > 0) {
+      await tx`update signups set last_seen_at = now() where id in ${tx([...here.values()].map((r) => r.id as string))}`;
+    }
     const fresh = list.filter((a) => !here.has(a.accountId));
     const ids = new Map<string, string>();
     if (fresh.length > 0) {
@@ -187,7 +199,7 @@ export async function importAccounts(
       // Without a browser, only a mailbox seen before can link an account.
       if (a.emailHash === null) continue;
       if (!taken.has(a.emailHash)) taken.add(a.emailHash);
-      else if (await linkSignup(tx, (known?.id as string | undefined) ?? ids.get(a.accountId)!, a.workDomain ?? null)) counts.linked++;
+      else if (await linkSignup(tx, (known?.id as string | undefined) ?? ids.get(a.accountId)!)) counts.linked++;
     }
     return counts;
   });
@@ -198,9 +210,10 @@ export async function importAccounts(
  * when it matches none. Every way an account can arrive uses these rules. The caller holds
  * the sign-up lock.
  */
-async function linkSignup(tx: Tx, signupId: string, domain: string | null): Promise<string | null> {
+async function linkSignup(tx: Tx, signupId: string): Promise<string | null> {
   const [s] = await tx`
-    select product_id, device_hash, email_hash, network_hash, setup_hash, email_throwaway, kept_apart, group_id
+    select product_id, device_hash, email_hash, email_masked, network_hash, setup_hash, email_throwaway,
+           kept_apart, group_id, matched_signup
     from signups where id = ${signupId}`;
   if (!s || s.kept_apart === "owner") return null;
   const product = s.product_id as ProductId;
@@ -209,9 +222,13 @@ async function linkSignup(tx: Tx, signupId: string, domain: string | null): Prom
   const setup = s.setup_hash as string | null;
   const email = s.email_hash as string | null;
   const open = s.kept_apart === null;
+  // The company domain when it's a work address: colleagues are never linked by network.
+  const at = (s.email_masked as string).split("@")[1];
+  const domain = at && isWorkEmail(`x@${at}`) ? at : null;
 
   let match: string | null = null;
-  if (network && open) {
+  // A network link found earlier stays: a clue that arrives later only adds to it.
+  if (network && open && s.matched_signup === null) {
     const [busy] = await tx`
       select count(*)::int as n from signups
       where network_hash = ${network} and id <> ${signupId} and created_at > now() - interval '30 days'

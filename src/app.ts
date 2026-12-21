@@ -49,7 +49,7 @@ import { inAppOfferSchema, suggestInAppOffer } from "./offers.js";
 import { browserSetup, clientIp, networkOf } from "./clues.js";
 import type { Config } from "./config.js";
 import type { Sql } from "./db.js";
-import { emailClues, IMPORT_BATCH, importSchema, parseAccountList, UPLOAD_MAX, type AccountList, type ImportAccount } from "./import.js";
+import { decodeList, emailClues, IMPORT_BATCH, importSchema, parseAccountList, UPLOAD_MAX, type AccountList, type ImportAccount } from "./import.js";
 import { privacyPackHtml } from "./privacy-pack.js";
 import {
   fingerprint,
@@ -363,7 +363,7 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
     choice === undefined ? undefined : choice === "main" ? null : choice;
 
   type Upload = { problem: string } | { counts: ImportCounts; list: AccountList };
-  const showAdmin = async (c: Context<AdminEnv>, upload: Upload | null = null, code: 200 | 400 | 413 = 200) => {
+  const showAdmin = async (c: Context<AdminEnv>, upload: Upload | null = null, code: 200 | 400 | 413 | 503 = 200) => {
     const status = c.req.query("status");
     const filter = GROUP_STATUSES.includes(status as GroupStatus) ? (status as GroupStatus) : undefined;
     const products = await listProducts(sql);
@@ -402,17 +402,26 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
       const choice = productChoice(form.product ?? "main", await listProducts(sql));
       if (choice === undefined) return c.text("That product no longer exists.", 400);
       if (!(form.list instanceof File) || form.list.size === 0) return showAdmin(c, { problem: "Choose a file first." }, 400);
-      const list = parseAccountList(await form.list.text());
+      const list = parseAccountList(decodeList(new Uint8Array(await form.list.arrayBuffer())));
       if (list.problem) return showAdmin(c, { problem: list.problem }, 400);
       if (list.accounts.length > UPLOAD_MAX) {
         return showAdmin(c, { problem: `That's more than ${UPLOAD_MAX.toLocaleString("en-US")} accounts. Split the list, or send it from your server.` }, 400);
       }
       const counts: ImportCounts = { added: 0, known: 0, linked: 0 };
-      for (let i = 0; i < list.accounts.length; i += IMPORT_BATCH) {
-        const part = await bringIn(productIdOf(choice) ?? null, list.accounts.slice(i, i + IMPORT_BATCH), true);
-        counts.added += part.added;
-        counts.known += part.known;
-        counts.linked += part.linked;
+      try {
+        for (let i = 0; i < list.accounts.length; i += IMPORT_BATCH) {
+          const part = await bringIn(productIdOf(choice) ?? null, list.accounts.slice(i, i + IMPORT_BATCH), true);
+          counts.added += part.added;
+          counts.known += part.known;
+          counts.linked += part.linked;
+        }
+      } catch (error) {
+        console.error("admin import:", error);
+        return showAdmin(
+          c,
+          { problem: `Only part of the list was added (${counts.added} accounts). Choose the same file again: accounts already here aren't added twice.` },
+          503,
+        );
       }
       return showAdmin(c, { counts, list });
     },

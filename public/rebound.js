@@ -2,7 +2,7 @@
  * Rebound browser snippet (MIT).
  *   <script src="https://YOUR-REBOUND-ADDRESS/rebound.js" data-key="rb_pub_..." data-consent="wait"></script>
  *   Rebound.consent(true)             once the visitor has agreed, on each page (false if they refuse)
- *   Rebound.signup(accountId, email)  after someone creates an account
+ *   Rebound.signup(accountId, email)  after someone creates an account, and at each sign-in
  *   Rebound.track("exports")          when someone uses a feature (a short name you choose)
  *   Rebound.offer()                   where you show an upgrade prompt; resolves to an offer or null
  *   Rebound.accepted()                when they click the offer
