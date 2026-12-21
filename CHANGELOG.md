@@ -29,6 +29,11 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 ### Fixed
 
 - `npm start`, `npm run dev` and `npm run migrate` now read `.env`, so running without Docker works as documented.
+- Plans in currencies without cents (yen, won and others) are created at the right price; before, Stripe was sent a hundred times the amount.
+- The daily clean-up works however many sign-ups have expired, and wipes network and browser-setup clues first.
+- Two colleagues on one company domain are no longer grouped through a third, personal address on the same network.
+- When a new sign-up joins two groups, an owner's "real shared use" decision and an explanation that advised no offer still hold, so no offer comes back.
+- A deletion request also removes that browser's offer views and accepts, and the daily clean-up removes views and accepts older than the retention period.
 
 ### Changed
 
