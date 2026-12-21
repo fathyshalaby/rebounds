@@ -4,8 +4,8 @@ import postgres from "postgres";
 
 export type Sql = postgres.Sql;
 
-export function connect(databaseUrl: string): Sql {
-  return postgres(databaseUrl, { max: 10, onnotice: () => {} });
+export function connect(databaseUrl: string, connection: Record<string, string> = {}): Sql {
+  return postgres(databaseUrl, { max: 10, onnotice: () => {}, connection });
 }
 
 const MIGRATIONS_DIR = new URL("../migrations/", import.meta.url);

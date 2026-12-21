@@ -2,7 +2,7 @@
   "name": "rebound-core",
   "version": "0.1.0",
   "description": "Self-hostable core of Rebound: spot people who keep making free accounts and group them.",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
   "engines": {

@@ -1,24 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../src/app.js";
-import type { Config } from "../src/config.js";
-import { connect, migrate, type Sql } from "../src/db.js";
-import { newKeys } from "../src/signals.js";
+import type { Sql } from "../src/db.js";
+import { migrate } from "../src/db.js";
+import { TEST_DATABASE_URL, testConfig, testDb } from "./support.js";
 
 // Runs against a real, throwaway Postgres database: set TEST_DATABASE_URL to one.
-// Every table in it is dropped first.
-const url = process.env.TEST_DATABASE_URL;
-
-describe.skipIf(!url)("Rebound core against Postgres", () => {
-  const keys = newKeys();
-  const config: Config = {
-    databaseUrl: url ?? "",
-    port: 0,
-    publicKey: keys.REBOUND_PUBLIC_KEY,
-    serverKey: keys.REBOUND_SERVER_KEY,
-    adminPassword: keys.REBOUND_ADMIN_PASSWORD,
-    secret: keys.REBOUND_SECRET,
-  };
+describe.skipIf(!TEST_DATABASE_URL)("Rebound core against Postgres", () => {
+  const config = testConfig();
+  let db: Awaited<ReturnType<typeof testDb>>;
   let sql: Sql;
   let app: ReturnType<typeof createApp>;
   const admin = { Authorization: `Basic ${Buffer.from(`admin:${config.adminPassword}`).toString("base64")}` };
@@ -34,17 +24,17 @@ describe.skipIf(!url)("Rebound core against Postgres", () => {
   };
 
   beforeAll(async () => {
-    sql = connect(url!);
-    await sql`drop table if exists signups, groups, rebound_migrations cascade`;
-    expect(await migrate(sql)).toEqual(["001_core.sql"]);
+    db = await testDb("app");
+    sql = db.sql;
+    // A second run finds nothing left to apply.
     expect(await migrate(sql)).toEqual([]);
     app = createApp(sql, config);
   });
   beforeEach(async () => {
-    await sql`truncate signups, groups`;
+    await sql`truncate signups, groups cascade`;
   });
   afterAll(async () => {
-    await sql?.end();
+    await db?.drop();
   });
 
   it("groups sign-ups that share a browser", async () => {

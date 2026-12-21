@@ -18,15 +18,15 @@ No, but grouping works much better with them, because many people make new accou
 
 ### Someone uses a VPN or a new browser. Will Rebound still catch them?
 
-If they reuse a mailbox (including `+tags` and Gmail dots), yes. If they use a new browser and a new mailbox, the core can't tell. Rebound Cloud uses more clues, such as network and browser setup.
+If they reuse a mailbox (including `+tags` and Gmail dots), yes. If they use a new browser and a new mailbox, Rebound can still link them when they sign up from the same network with the same browser setup within 60 days, or when both addresses come from throwaway-mail services. A VPN changes the network, so someone who switches VPN, browser and mailbox all at once can get through. See [How grouping works](how-grouping-works.md).
 
 ### Can I group by IP address?
 
-The core doesn't, on purpose: it never sees or stores IP addresses, and shared offices and phone networks make them a noisy clue on their own.
+Not on its own, on purpose: shared offices and phone networks make an address a noisy clue. Rebound uses the network neighbourhood only together with the browser setup, ignores busy networks and colleagues from the same company, and never stores the address itself. The fingerprint of the neighbourhood is wiped after 30 days.
 
 ### Two different people were grouped. What now?
 
-Usually that's a shared computer, like a family laptop. Set the group's status to **Real shared use** so your team knows it's been looked at.
+Usually that's a shared computer, like a family laptop. Open **Why these accounts are grouped** on the group and press **Not the same person** next to the account that doesn't belong: Rebound takes it out and never links it again. If they really do share, set the group's status to **Real shared use** instead, so your team knows it's been looked at.
 
 ### Can I run it for more than one product?
 

@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 
+import type { TransactionSql } from "postgres";
+
 import type { Sql } from "./db.js";
 import type { GroupStatus } from "./signals.js";
 
@@ -17,48 +19,96 @@ export type SignupInput = {
   deviceHash: string;
   emailHash: string | null;
   emailMasked: string;
+  /** Fingerprint of the network neighbourhood (/24 or /48), or null. */
+  networkHash?: string | null;
+  /** Fingerprint of the browser setup, or null. */
+  setupHash?: string | null;
+  throwaway?: boolean;
+  /** The company domain when the address is a work address, else null. */
+  workDomain?: string | null;
 };
 
+type Tx = TransactionSql;
+
+/** A network seen on this many sign-ups in 30 days is busy (an office, a phone network) and ignored. */
+export const BUSY_NETWORK = 10;
+
 /**
- * Records a sign-up and links it to earlier ones that share its browser or mailbox.
- * When the new sign-up connects groups that were separate, they become one group:
- * accounts and feature use move over, and the furthest status wins
- * (a group someone already contacted stays contacted).
+ * Records a sign-up and links it to earlier ones. Two sign-ups are linked when they share a
+ * mailbox or a browser, or when the new one came from the same network neighbourhood with
+ * the same browser setup within 60 days (two throwaway addresses: the network is enough).
+ * Busy networks are ignored, and two work addresses on one company domain are colleagues,
+ * never linked by network. When the new sign-up connects groups that were separate, they
+ * become one group and the furthest status wins.
+ *
+ * Signing up again with a known account marks it as in use. If an older account is still
+ * used more than a week after a newer one joined its group without sharing its mailbox, two
+ * people share the computer or network: the newer one is no longer linked by browser or network.
  */
 export async function recordSignup(sql: Sql, input: SignupInput): Promise<SignupResult> {
   return sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(${SIGNUP_LOCK})`;
 
-    const known = await tx`
+    const [known] = await tx`
       update signups set last_seen_at = now() where account_id = ${input.accountId}
-      returning group_id`;
-    if (known.length > 0) {
-      const groupId = known[0]?.group_id as string | null;
-      if (groupId) await tx`update groups set updated_at = now() where id = ${groupId}`;
+      returning id, group_id, created_at, email_hash`;
+    if (known) {
+      const groupId = known.group_id as string | null;
+      if (groupId) {
+        const split = await tx`
+          update signups n set kept_apart = 'in_use_together', kept_apart_at = now()
+          where n.group_id = ${groupId} and n.id <> ${known.id as string} and n.kept_apart is null
+            and n.created_at > ${known.created_at as Date} and n.created_at < now() - interval '7 days'
+            and not exists (
+              select 1 from signups o
+              where o.group_id = ${groupId} and o.id <> n.id and n.email_hash is not null and o.email_hash = n.email_hash)
+            and (${known.email_hash as string | null}::text is null or n.email_hash is distinct from ${known.email_hash as string | null})
+          returning n.id`;
+        if (split.length > 0) await regroup(tx, groupId);
+        else await tx`update groups set updated_at = now() where id = ${groupId}`;
+      }
       return "known" as const;
     }
 
+    const network = input.networkHash ?? null;
+    const setup = input.setupHash ?? null;
+    const throwaway = input.throwaway ?? false;
+    const domain = input.workDomain ?? null;
+    let match: string | null = null;
+    if (network) {
+      const [busy] = await tx`
+        select count(*)::int as n from signups
+        where network_hash = ${network} and created_at > now() - interval '30 days'`;
+      if ((busy?.n as number) < BUSY_NETWORK) {
+        const [m] = await tx`
+          select id from signups m
+          where m.network_hash = ${network} and m.kept_apart is null and m.device_hash <> ${input.deviceHash}
+            and m.created_at > now() - interval '60 days'
+            and ((${setup}::text is not null and m.setup_hash = ${setup}) or (${throwaway} and m.email_throwaway))
+            and (${domain}::text is null or split_part(m.email_masked, '@', 2) <> ${domain})
+          order by m.created_at desc limit 1`;
+        match = (m?.id as string | undefined) ?? null;
+      }
+    }
+
     const [signup] = await tx`
-      insert into signups (account_id, device_hash, email_hash, email_masked)
-      values (${input.accountId}, ${input.deviceHash}, ${input.emailHash}, ${input.emailMasked})
+      insert into signups (account_id, device_hash, email_hash, email_masked, network_hash, setup_hash, email_throwaway, matched_signup)
+      values (${input.accountId}, ${input.deviceHash}, ${input.emailHash}, ${input.emailMasked},
+              ${network}, ${setup}, ${throwaway}, ${match})
       returning id`;
     const signupId = signup!.id as string;
 
     const matches = await tx`
-      select id, group_id from signups
-      where id <> ${signupId}
-        and (device_hash = ${input.deviceHash}
-             or (${input.emailHash}::text is not null and email_hash = ${input.emailHash}))
-      order by created_at`;
+      select id, group_id from signups m
+      where m.id <> ${signupId} and m.kept_apart is distinct from 'owner'
+        and ((${input.emailHash}::text is not null and m.email_hash = ${input.emailHash})
+             or (m.kept_apart is null and (m.device_hash = ${input.deviceHash} or m.id = ${match}::uuid)))
+      order by m.created_at`;
     if (matches.length === 0) return "new" as const;
 
     const groupIds = [...new Set(matches.map((m) => m.group_id as string | null).filter((id) => id !== null))];
     let target = groupIds[0];
-    if (!target) {
-      const [group] = await tx`
-        insert into groups (label) values (${`group-${randomBytes(3).toString("hex")}`}) returning id`;
-      target = group!.id as string;
-    }
+    if (!target) target = await newGroup(tx);
 
     for (const other of groupIds.slice(1)) {
       const [a, b] = await tx`select id, status, feature_usage from groups where id in (${target}, ${other})`;
@@ -79,6 +129,108 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
     await tx`update signups set group_id = ${target} where id in ${tx([signupId, ...loose])}`;
     await tx`update groups set updated_at = now() where id = ${target}`;
     return "linked" as const;
+  });
+}
+
+async function newGroup(tx: Tx): Promise<string> {
+  const [group] = await tx`insert into groups (label) values (${`group-${randomBytes(3).toString("hex")}`}) returning id`;
+  return group!.id as string;
+}
+
+/**
+ * Rebuilds a group after accounts left it or were kept apart. A shared mailbox always
+ * connects two accounts; a shared browser or network only connects accounts not kept apart;
+ * accounts a person set apart connect to nothing. The largest connected part keeps the
+ * group (and its status, note and feature use), other parts of two or more become new
+ * groups, and accounts left alone leave. A group left with fewer than two accounts goes.
+ */
+export async function regroup(tx: Tx, groupId: string): Promise<void> {
+  await tx`update signups set group_id = null where group_id = ${groupId} and kept_apart = 'owner'`;
+  const rows = await tx`
+    select id, device_hash, email_hash, matched_signup, kept_apart, created_at
+    from signups where group_id = ${groupId} order by created_at`;
+  const parent = new Map<string, string>(rows.map((r) => [r.id as string, r.id as string]));
+  const find = (id: string): string => {
+    let root = id;
+    while (parent.get(root) !== root) root = parent.get(root)!;
+    parent.set(id, root);
+    return root;
+  };
+  for (const a of rows) {
+    for (const b of rows) {
+      if (a.id === b.id) continue;
+      const mailbox = a.email_hash !== null && a.email_hash === b.email_hash;
+      const open = a.kept_apart === null && b.kept_apart === null;
+      const near = a.device_hash === b.device_hash || a.matched_signup === b.id || b.matched_signup === a.id;
+      if (mailbox || (open && near)) parent.set(find(a.id as string), find(b.id as string));
+    }
+  }
+  const parts = new Map<string, string[]>();
+  for (const r of rows) {
+    const root = find(r.id as string);
+    parts.set(root, [...(parts.get(root) ?? []), r.id as string]);
+  }
+  // Largest first; among equals, the one with the earliest sign-up (rows are in that order).
+  const ordered = [...parts.values()].sort((x, y) => y.length - x.length);
+  const [first, ...rest] = ordered;
+  if (!first || first.length < 2) {
+    await tx`delete from groups where id = ${groupId}`;
+    return;
+  }
+  for (const part of rest) {
+    if (part.length >= 2) {
+      const id = await newGroup(tx);
+      await tx`update signups set group_id = ${id} where id in ${tx(part)}`;
+    } else {
+      await tx`update signups set group_id = null where id in ${tx(part)}`;
+    }
+  }
+  await tx`update groups set updated_at = now() where id = ${groupId}`;
+}
+
+/** A person says this account is not the same person as the others. It is never grouped again. */
+export async function keepApart(sql: Sql, signupId: string): Promise<boolean> {
+  return sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(${SIGNUP_LOCK})`;
+    const [row] = await tx`
+      update signups set kept_apart = 'owner', kept_apart_at = now() where id = ${signupId} returning group_id`;
+    if (!row) return false;
+    if (row.group_id) await regroup(tx, row.group_id as string);
+    return true;
+  });
+}
+
+async function removeSignups(tx: Tx, ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const groups = await tx`
+    select distinct group_id from signups where id in ${tx(ids)} and group_id is not null`;
+  const removed = await tx`delete from signups where id in ${tx(ids)} returning id`;
+  for (const g of groups) await regroup(tx, g.group_id as string);
+  return removed.length;
+}
+
+/** Deletes everything kept about one account, for a deletion request. Returns how many sign-ups went. */
+export async function forgetAccount(sql: Sql, accountId: string): Promise<number> {
+  return sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(${SIGNUP_LOCK})`;
+    const rows = await tx`select id from signups where account_id = ${accountId}`;
+    return removeSignups(tx, rows.map((r) => r.id as string));
+  });
+}
+
+/**
+ * Daily clean-up: deletes sign-ups not seen for `months` months and wipes network and
+ * browser-setup fingerprints older than 30 days. Returns how many sign-ups were deleted.
+ */
+export async function purgeExpired(sql: Sql, months: number): Promise<number> {
+  return sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(${SIGNUP_LOCK})`;
+    const rows = await tx`select id from signups where last_seen_at < now() - make_interval(months => ${months})`;
+    const removed = await removeSignups(tx, rows.map((r) => r.id as string));
+    await tx`
+      update signups set network_hash = null, setup_hash = null
+      where created_at < now() - interval '30 days' and (network_hash is not null or setup_hash is not null)`;
+    return removed;
   });
 }
 
@@ -129,6 +281,17 @@ export async function recordPaid(
   return "converted";
 }
 
+export type LinkReason = "same browser" | "same mailbox" | "same network and setup" | "throwaway email";
+
+export type GroupMember = {
+  signupId: string;
+  accountId: string;
+  emailMasked: string;
+  reasons: LinkReason[];
+  paid: boolean;
+  signedUpAt: Date;
+};
+
 export type GroupRow = {
   id: string;
   label: string;
@@ -140,35 +303,96 @@ export type GroupRow = {
   emails: string[];
   firstSeen: Date;
   lastSeen: Date;
+  /** How sure Rebound is that one person or team is behind the group, 0 to 1. */
+  confidence: number;
+  members: GroupMember[];
 };
 
+type MemberRow = {
+  id: string;
+  account_id: string;
+  email_masked: string;
+  device_hash: string;
+  email_hash: string | null;
+  matched_signup: string | null;
+  kept_apart: string | null;
+  email_throwaway: boolean;
+  paid_at: Date | null;
+  created_at: Date;
+};
+
+/** Why each account sits in its group, worked out from the group's sign-ups. */
+export function linkReasons(rows: MemberRow[]): Map<string, LinkReason[]> {
+  const out = new Map<string, LinkReason[]>();
+  for (const s of rows) {
+    const others = rows.filter((o) => o.id !== s.id);
+    const reasons: LinkReason[] = [];
+    if (s.kept_apart === null && others.some((o) => o.kept_apart === null && o.device_hash === s.device_hash)) reasons.push("same browser");
+    if (s.email_hash !== null && others.some((o) => o.email_hash === s.email_hash)) reasons.push("same mailbox");
+    if (s.kept_apart === null && others.some((o) => o.kept_apart === null && (o.matched_signup === s.id || s.matched_signup === o.id)))
+      reasons.push("same network and setup");
+    if (s.email_throwaway) reasons.push("throwaway email");
+    out.set(s.id, reasons);
+  }
+  return out;
+}
+
+/**
+ * A shared browser or mailbox is a strong clue; the network and setup together are weaker.
+ * Throwaway addresses add a little.
+ */
+export function confidenceOf(reasons: LinkReason[][]): number {
+  const has = (r: LinkReason) => reasons.some((list) => list.includes(r));
+  let c = has("same browser") && has("same mailbox") ? 0.95 : has("same browser") ? 0.9 : has("same mailbox") ? 0.8 : 0.6;
+  if (has("throwaway email")) c = Math.min(0.97, c + 0.05);
+  return c;
+}
+
 /** Groups for the admin screen and the API, largest first. */
-export async function listGroups(sql: Sql, status?: GroupStatus): Promise<GroupRow[]> {
-  const rows = await sql`
-    select g.id, g.label, g.status, g.note, g.feature_usage,
-           count(s.id)::int as accounts,
-           count(s.paid_at)::int as paid_accounts,
-           array_remove(array_agg(distinct s.email_masked), 'hidden') as emails,
-           min(s.created_at) as first_seen,
-           max(s.last_seen_at) as last_seen
+export async function listGroups(sql: Sql, status?: GroupStatus, id?: string): Promise<GroupRow[]> {
+  const groups = await sql`
+    select g.id, g.label, g.status, g.note, g.feature_usage
     from groups g
-    join signups s on s.group_id = g.id
-    where ${status ?? null}::text is null or g.status = ${status ?? null}
-    group by g.id
-    order by count(s.id) desc, max(s.last_seen_at) desc
-    limit 500`;
-  return rows.map((r) => ({
-    id: r.id as string,
-    label: r.label as string,
-    status: r.status as GroupStatus,
-    note: r.note as string,
-    featureUsage: r.feature_usage as Usage,
-    accounts: r.accounts as number,
-    paidAccounts: r.paid_accounts as number,
-    emails: r.emails as string[],
-    firstSeen: r.first_seen as Date,
-    lastSeen: r.last_seen as Date,
-  }));
+    where (${status ?? null}::text is null or g.status = ${status ?? null})
+      and (${id ?? null}::uuid is null or g.id = ${id ?? null}::uuid)`;
+  if (groups.length === 0) return [];
+  const members = (await sql`
+    select id, account_id, email_masked, device_hash, email_hash, matched_signup, kept_apart, email_throwaway,
+           paid_at, created_at, last_seen_at, group_id
+    from signups where group_id in ${sql(groups.map((g) => g.id as string))}
+    order by created_at`) as unknown as Array<MemberRow & { group_id: string; last_seen_at: Date }>;
+  const byGroup = new Map<string, typeof members>();
+  for (const m of members) byGroup.set(m.group_id, [...(byGroup.get(m.group_id) ?? []), m]);
+
+  return groups
+    .map((g) => {
+      const rows = byGroup.get(g.id as string) ?? [];
+      const reasons = linkReasons(rows);
+      return {
+        id: g.id as string,
+        label: g.label as string,
+        status: g.status as GroupStatus,
+        note: g.note as string,
+        featureUsage: g.feature_usage as Usage,
+        accounts: rows.length,
+        paidAccounts: rows.filter((r) => r.paid_at !== null).length,
+        emails: [...new Set(rows.map((r) => r.email_masked).filter((e) => e !== "hidden"))].sort(),
+        firstSeen: new Date(Math.min(...rows.map((r) => r.created_at.getTime()))),
+        lastSeen: new Date(Math.max(...rows.map((r) => r.last_seen_at.getTime()))),
+        confidence: confidenceOf([...reasons.values()]),
+        members: rows.map((r) => ({
+          signupId: r.id,
+          accountId: r.account_id,
+          emailMasked: r.email_masked,
+          reasons: reasons.get(r.id) ?? [],
+          paid: r.paid_at !== null,
+          signedUpAt: r.created_at,
+        })),
+      };
+    })
+    .filter((g) => g.accounts > 0)
+    .sort((a, b) => b.accounts - a.accounts || b.lastSeen.getTime() - a.lastSeen.getTime())
+    .slice(0, 500);
 }
 
 export async function updateGroup(sql: Sql, id: string, status: GroupStatus, note?: string): Promise<boolean> {

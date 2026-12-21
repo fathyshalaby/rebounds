@@ -92,11 +92,16 @@ server {
   location / {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
   }
 }
 ```
 
-Rebound doesn't read IP addresses, so it needs no forwarded-for headers.
+Behind a proxy, set `REBOUND_TRUST_PROXY=true` so Rebound reads the visitor's network from `X-Forwarded-For` instead of seeing the proxy's own address. Set it only when a proxy you control sits in front: otherwise anyone could send the header and pick their own network. Rebound never stores the address itself; see [Privacy and data](privacy.md).
+
+### Clean-up
+
+Rebound deletes old data by itself once a day (see [Keeping data for a limited time](privacy.md#keeping-data-for-a-limited-time)). If your host stops idle processes, also call `POST /api/purge` with the server key from a daily scheduled job.
 
 ### Limiting requests
 

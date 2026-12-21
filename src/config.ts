@@ -7,6 +7,8 @@ const schema = z.object({
   REBOUND_SERVER_KEY: z.string().min(32, "REBOUND_SERVER_KEY must be at least 32 characters."),
   REBOUND_ADMIN_PASSWORD: z.string().min(12, "REBOUND_ADMIN_PASSWORD must be at least 12 characters."),
   REBOUND_SECRET: z.string().min(32, "REBOUND_SECRET must be at least 32 characters."),
+  REBOUND_TRUST_PROXY: z.enum(["true", "false", "1", "0", ""]).default("false"),
+  REBOUND_RETENTION_MONTHS: z.coerce.number().int().min(1, "REBOUND_RETENTION_MONTHS must be 1 to 120.").max(120, "REBOUND_RETENTION_MONTHS must be 1 to 120.").default(13),
 });
 
 export type Config = {
@@ -16,6 +18,10 @@ export type Config = {
   serverKey: string;
   adminPassword: string;
   secret: string;
+  /** Read the visitor's address from X-Forwarded-For / X-Real-IP (only behind your own proxy). */
+  trustProxy: boolean;
+  /** Sign-ups not seen for this many months are deleted. */
+  retentionMonths: number;
 };
 
 /** Reads settings from the environment and says plainly which one is missing or too short. */
@@ -41,5 +47,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     serverKey: c.REBOUND_SERVER_KEY,
     adminPassword: c.REBOUND_ADMIN_PASSWORD,
     secret: c.REBOUND_SECRET,
+    trustProxy: c.REBOUND_TRUST_PROXY === "true" || c.REBOUND_TRUST_PROXY === "1",
+    retentionMonths: c.REBOUND_RETENTION_MONTHS,
   };
 }

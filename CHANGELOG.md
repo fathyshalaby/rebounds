@@ -7,6 +7,13 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 ### Added
 
 - Branding and motion on the admin screen. `/` still sends people to `/admin`.
+- More clues for grouping: sign-ups from the same network neighbourhood with the same browser setup (browser family, system, time zone, language and screen size) within 60 days, and pairs of throwaway-mail addresses. Busy networks and colleagues from the same company are left out. Network and setup fingerprints are wiped after 30 days; the address itself is never stored.
+- Accounts used together on one computer for over a week are split into their own groups instead of merging everyone.
+- **Not the same person** on the admin screen takes an account out of its group and keeps it out.
+- Each group shows why its accounts are linked and how sure Rebound is; `GET /api/groups` returns `confidence` and `members`.
+- Deletion requests: **Delete someone's data** on the admin screen and `POST /api/public/forget`.
+- Automatic retention: sign-ups not seen for `REBOUND_RETENTION_MONTHS` (default 13) are deleted daily; `POST /api/purge` runs it on demand.
+- New settings `REBOUND_TRUST_PROXY` and `REBOUND_RETENTION_MONTHS`.
 
 - The playbook: full documentation in [`docs/`](docs/README.md), covering getting started, integration, how grouping works, self-hosting, configuration, upgrading, privacy, the API, architecture and an FAQ.
 - `npm run demo` loads 18 made-up sign-ups into a test install, so you can try the admin screen before adding the snippet.
@@ -19,6 +26,7 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 
 ### Changed
 
+- **License: GNU AGPL v3.** Versions 0.1.0 and earlier stay available under MIT.
 - Node.js 22.9 or newer is required (for reading `.env` without extra packages).
 
 ## 0.1.0
