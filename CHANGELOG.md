@@ -7,6 +7,9 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 ### Added
 
 - Branding and motion on the admin screen. `/` still sends people to `/admin`.
+- Plan builder: the **Plans** page shows which features groups use and suggests up to three plans that fit them, priced from your standard plan. **Polish with AI** renames and reprices them with your own AI key, and **Create in Stripe** makes the product, monthly price and payment link with your own key (`REBOUND_STRIPE_KEY`). Pressing the button twice makes one plan.
+- Price tests: the **Price tests** page proposes tests from explained groups, keeps every third group as a comparison, counts payments reported after the start and shows the paid rate for each side. Each group's page says which side of a running test it is on.
+- Everything is now in the core; Rebound Cloud adds hosting, the AI included and support.
 - Explanations: with `REBOUND_AI_KEY` set, each group page asks an AI model (any OpenAI-compatible endpoint, `REBOUND_AI_URL` and `REBOUND_AI_MODEL`) why the group hasn't paid, which plan would fit, and drafts a message. Only the group's shape, your prices and your product description are sent; drafts that would give the person away are retried once.
 - Offers inside your product: `Rebound.offer()` now returns the offer you switch on for a group, and `Rebound.accepted()` counts accepts. Offers need an `https://` checkout link and are never shown to groups marked real shared use or converted, groups with a paying account, or groups the explanation says to leave alone, checked in code and by the database.
 - **Settings** page for prices, currency and your product description.

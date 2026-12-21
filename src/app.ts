@@ -8,7 +8,7 @@ import { secureHeaders } from "hono/secure-headers";
 
 import { getConnInfo } from "@hono/node-server/conninfo";
 
-import { adminPage, groupPage, productsPage, settingsPage, teamPage } from "./admin.js";
+import { adminPage, experimentsPage, groupPage, plansPage, productsPage, settingsPage, teamPage } from "./admin.js";
 import {
   getDiagnosis,
   getOffer,
@@ -26,7 +26,25 @@ import {
   saveSettings,
   settingsSchema,
 } from "./advice.js";
+import { randomUUID } from "node:crypto";
+
 import { AiError, diagnoseGroup } from "./ai.js";
+import { buildProposals } from "./experiments.js";
+import { createPlanSchema, featureLabel, featureStats, stripeKeyMode, suggestPlans } from "./plans.js";
+import { refinePlans, type RefinedPlan } from "./plans-ai.js";
+import {
+  concludeExperiment,
+  createExperiment,
+  deleteExperiment,
+  listExperiments,
+  listPlans,
+  planGroups,
+  planRequestSeen,
+  runningTestOf,
+  savePlan,
+  testableGroups,
+} from "./pricing.js";
+import { createStripePlan } from "./stripe.js";
 import { inAppOfferSchema, suggestInAppOffer } from "./offers.js";
 import { browserSetup, clientIp, isThrowawayEmail, isWorkEmail, networkOf } from "./clues.js";
 import type { Config } from "./config.js";
@@ -118,7 +136,10 @@ function credentials(c: Context): { name: string; password: string } | null {
 
 type AdminEnv = { Variables: { who: SignedIn } };
 
-export function createApp(sql: Sql, config: Config) {
+/** Things tests swap out: the fetch used for Stripe calls. */
+export type AppDeps = { fetch?: typeof fetch };
+
+export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
   const app = new Hono();
   const fail = (c: Context, where: string, error: unknown) => {
     console.error(`[${where}]`, error instanceof Error ? error.message : error);
@@ -367,13 +388,14 @@ export function createApp(sql: Sql, config: Config) {
   const showGroup = async (c: Context<AdminEnv>, id: string, error: string | null = null, status: 200 | 400 | 502 = 200) => {
     const [group] = UUID.test(id) ? await listGroups(sql, { id }) : [];
     if (!group) return c.text("That group no longer exists. It may have been merged into another.", 404);
-    const [diagnosis, offer, counts, settings, blocked, products] = await Promise.all([
+    const [diagnosis, offer, counts, settings, blocked, products, test] = await Promise.all([
       getDiagnosis(sql, id),
       getOffer(sql, id),
       offerCounts(sql, id),
       getSettings(sql),
       offerBlocked(sql, id),
       listProducts(sql),
+      runningTestOf(sql, id),
     ]);
     const suggested = diagnosis ? suggestInAppOffer(diagnosis.offer_type, { monthly: settings.priceMonthly, annual: settings.priceAnnual }) : null;
     return c.html(
@@ -391,6 +413,7 @@ export function createApp(sql: Sql, config: Config) {
         saved: c.req.query("saved") === "1",
         explained: c.req.query("explained") === "1",
         currency: settings.currency,
+        test,
       }),
       status,
     );
@@ -574,6 +597,151 @@ export function createApp(sql: Sql, config: Config) {
     if (!parsed.success) return c.text("Prices must be numbers of 0 or more, and the currency a three-letter code such as EUR.", 400);
     await saveSettings(sql, parsed.data);
     return c.redirect("/admin/settings?saved=1", 303);
+  });
+
+  // Plan builder: suggestions from feature use, created in Stripe with your own key.
+  /** The product a plans or price-test page works on: "main" unless a further product is chosen. */
+  const oneProduct = async (value: unknown) => {
+    const products = await listProducts(sql);
+    const product = productChoice(value, products) ?? "main";
+    return { products, product, productId: productIdOf(product) ?? null };
+  };
+  const showPlans = async (
+    c: Context<AdminEnv>,
+    choice: unknown,
+    opts: { refined?: RefinedPlan[]; error?: string | null; status?: 200 | 400 | 502 } = {},
+  ) => {
+    const { products, product, productId } = await oneProduct(choice);
+    const [groups, settings, plans] = await Promise.all([planGroups(sql, productId), getSettings(sql), listPlans(sql, productId)]);
+    const suggestions = opts.refined ?? suggestPlans(groups, settings.priceMonthly);
+    return c.html(
+      plansPage({
+        who: c.get("who"),
+        products,
+        product,
+        stats: featureStats(groups),
+        suggestions,
+        plans,
+        tokens: suggestions.map(() => randomUUID()),
+        currency: settings.currency,
+        priceMonthly: settings.priceMonthly,
+        stripe: stripeKeyMode(config.stripeKey),
+        aiReady,
+        polished: opts.refined !== undefined,
+        created: c.req.query("created") === "1",
+        error: opts.error ?? null,
+      }),
+      opts.status ?? 200,
+    );
+  };
+  admin.get("/plans", async (c) => (allowed(c.get("who"), "admin") ? showPlans(c, c.req.query("product")) : refuse(c, "admin")));
+  admin.post("/plans/polish", async (c) => {
+    if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
+    const choice = (await c.req.parseBody()).product ?? c.req.query("product");
+    if (!aiReady) return showPlans(c, choice, { error: "Polishing needs an AI key: set REBOUND_AI_KEY in your settings and restart Rebound.", status: 400 });
+    const { productId } = await oneProduct(choice);
+    const [groups, settings] = await Promise.all([planGroups(sql, productId), getSettings(sql)]);
+    try {
+      const refined = await refinePlans(
+        { url: config.aiUrl, key: config.aiKey, model: config.aiModel },
+        suggestPlans(groups, settings.priceMonthly),
+        featureStats(groups),
+        settings.priceMonthly,
+        settings.currency,
+      );
+      return showPlans(c, choice, { refined });
+    } catch (error) {
+      if (error instanceof AiError) return showPlans(c, choice, { error: error.message, status: 502 });
+      console.error("[polish plans]", error instanceof Error ? error.message : error);
+      return showPlans(c, choice, { error: "Something went wrong while polishing the plans. Try again.", status: 502 });
+    }
+  });
+  admin.post("/plans", async (c) => {
+    if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
+    const form = await c.req.parseBody({ all: true });
+    const one = (v: unknown) => (Array.isArray(v) ? v[0] : v);
+    const features = form.features === undefined ? [] : Array.isArray(form.features) ? form.features : [form.features];
+    const token = one(form.token);
+    const parsed = createPlanSchema.safeParse({
+      name: one(form.name),
+      description: one(form.description) ?? "",
+      features,
+      monthly_price: Number(one(form.monthly_price)),
+    });
+    if (typeof token !== "string" || !UUID.test(token) || !parsed.success) {
+      return c.text("That plan isn't valid: it needs a name, at least one feature and a price of 1 or more.", 400);
+    }
+    if (stripeKeyMode(config.stripeKey) === null) {
+      return c.text("Creating plans needs your Stripe key: set REBOUND_STRIPE_KEY and restart Rebound.", 400);
+    }
+    const { productId } = await oneProduct(one(form.product));
+    const back = productId === null ? "" : `&product=${productId}`;
+    if (await planRequestSeen(sql, token)) return c.redirect(`/admin/plans?created=1${back}`, 303);
+    const settings = await getSettings(sql);
+    const currency = settings.currency.toLowerCase();
+    try {
+      const created = await createStripePlan(
+        config.stripeKey,
+        { ...parsed.data, currency, featureLabels: parsed.data.features.map(featureLabel) },
+        token,
+        deps.fetch,
+      );
+      await savePlan(sql, productId, {
+        requestId: token,
+        name: parsed.data.name,
+        description: parsed.data.description,
+        features: parsed.data.features,
+        monthlyPrice: parsed.data.monthly_price,
+        currency,
+        stripeProductId: created.productId,
+        stripePriceId: created.priceId,
+        checkoutUrl: created.checkoutUrl,
+        livemode: created.livemode,
+        createdBy: c.get("who").name,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Stripe didn't answer.";
+      return showPlans(c, one(form.product), { error: message, status: 502 });
+    }
+    return c.redirect(`/admin/plans?created=1${back}`, 303);
+  });
+
+  // Price tests: proposals from explained groups, every third group kept for comparison.
+  const proposalsFor = async (productId: ProductId) => {
+    const settings = await getSettings(sql);
+    return { settings, proposals: buildProposals(await testableGroups(sql, productId, settings.priceMonthly), settings.priceMonthly) };
+  };
+  admin.get("/experiments", async (c) => {
+    if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
+    const { products, product, productId } = await oneProduct(c.req.query("product"));
+    const [{ settings, proposals }, experiments] = await Promise.all([proposalsFor(productId), listExperiments(sql, productId)]);
+    return c.html(
+      experimentsPage({ who: c.get("who"), products, product, proposals, experiments, currency: settings.currency, started: c.req.query("started") === "1" }),
+    );
+  });
+  admin.post("/experiments", async (c) => {
+    if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
+    const form = await c.req.parseBody();
+    const { productId } = await oneProduct(form.product);
+    const { proposals } = await proposalsFor(productId);
+    const proposal = proposals.find((p) => p.key === form.proposal);
+    if (!proposal) return c.text("That test can't start: its groups have changed or are already in a running test. Reload the page.", 400);
+    if ((await createExperiment(sql, productId, proposal)) === null) {
+      return c.text("Every group for that test is already in a running test.", 400);
+    }
+    return c.redirect(`/admin/experiments?started=1${productId === null ? "" : `&product=${productId}`}`, 303);
+  });
+  admin.post("/experiments/:id/conclude", async (c) => {
+    if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
+    const id = c.req.param("id");
+    if (!UUID.test(id) || !(await concludeExperiment(sql, id))) return c.text("That test no longer exists.", 404);
+    return c.redirect("/admin/experiments", 303);
+  });
+  admin.post("/experiments/:id/delete", async (c) => {
+    if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
+    const id = c.req.param("id");
+    if (!UUID.test(id) || !(await deleteExperiment(sql, id))) return c.text("That test no longer exists.", 404);
+    return c.redirect("/admin/experiments", 303);
   });
 
   app.route("/admin", admin);

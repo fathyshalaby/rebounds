@@ -38,7 +38,7 @@ Yes. Add them on the **Team** page as members or admins. See [Teams and products
 
 ### How is this different from Rebound Cloud?
 
-Rebound Cloud runs the same features for you: hosting, updates, backups and the AI included, with support. The core is the same software on your own server, with your own AI key. See the comparison in the [README](../README.md#core-or-cloud).
+Nothing is held back: every feature is in the core. Rebound Cloud runs it for you, with hosting, updates, backups and the AI included, plus support. The core is the same software on your own server, with your own AI and Stripe keys. See the comparison in the [README](../README.md#core-or-cloud).
 
 ### Is it production ready?
 

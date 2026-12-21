@@ -3,6 +3,10 @@ import { html, raw } from "hono/html";
 import { GROUP_STATUSES, type GroupStatus } from "./signals.js";
 import type { GroupRow, LinkReason } from "./store.js";
 import type { Diagnosis, SavedOffer, Settings } from "./advice.js";
+import { billingLabel, pct, type Proposal } from "./experiments.js";
+import { featureLabel, type FeatureStat, type PlanSuggestion } from "./plans.js";
+import type { RefinedPlan } from "./plans-ai.js";
+import type { CreatedPlan, Experiment, GroupTest } from "./pricing.js";
 import { OFFER_PERIODS, type InAppOffer } from "./offers.js";
 import { allowed, type Product, type SignedIn, type TeamMember } from "./team.js";
 import { TOKENS } from "./theme.js";
@@ -135,6 +139,15 @@ const STYLE = `
   .field input, .field textarea, .field select { width:100%; }
   .check { display:flex; gap:8px; align-items:center; margin-top:12px; color: var(--ink); font-size:14px; }
   .check input { width:auto; }
+  .plan { border-top:1px solid var(--line); padding-top:14px; margin-top:14px; }
+  .plan h3 { font-size:15px; margin:0 0 6px; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; }
+  .actions form { margin:0; }
+  .filters { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  .filters label { margin:0; }
+  .filters select { width:auto; }
+  .filters button { margin:0; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @keyframes ready { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
   @media (max-width: 760px) {
@@ -148,10 +161,16 @@ const STYLE = `
 `;
 
 /** The bar at the top of every admin page: who is signed in and, for owners and admins, the other pages. */
-function layout(who: SignedIn, current: "groups" | "team" | "products" | "settings", title: string, body: unknown) {
+function layout(who: SignedIn, current: "groups" | "plans" | "experiments" | "team" | "products" | "settings", title: string, body: unknown) {
   const links: Array<[typeof current, string, string]> = [["groups", "/admin", "Groups"]];
   if (allowed(who, "admin")) {
-    links.push(["team", "/admin/team", "Team"], ["products", "/admin/products", "Products"], ["settings", "/admin/settings", "Settings"]);
+    links.push(
+      ["plans", "/admin/plans", "Plans"],
+      ["experiments", "/admin/experiments", "Price tests"],
+      ["team", "/admin/team", "Team"],
+      ["products", "/admin/products", "Products"],
+      ["settings", "/admin/settings", "Settings"],
+    );
   }
   return html`<!doctype html>
 <html lang="en">
@@ -478,8 +497,9 @@ export function groupPage(props: {
   saved?: boolean;
   explained?: boolean;
   currency: string;
+  test?: GroupTest | null;
 }) {
-  const { who, group: g, diagnosis: d, offer, suggested, counts, aiReady, blocked, error = null, currency } = props;
+  const { who, group: g, diagnosis: d, offer, suggested, counts, aiReady, blocked, error = null, currency, test = null } = props;
   const form = offer ?? (suggested ? { ...suggested, checkoutUrl: "", live: false } : null);
   const manage = allowed(who, "admin");
   return layout(
@@ -496,6 +516,14 @@ export function groupPage(props: {
       ${props.saved ? html`<p class="saved" role="status">Saved.</p>` : ""}
       ${props.explained ? html`<p class="saved" role="status">Explained.</p>` : ""}
       ${error ? html`<p class="error" role="alert">${error}</p>` : ""}
+      ${test
+        ? html`<section class="panel" aria-labelledby="test-title">
+            <h2 id="test-title">In a price test: ${test.name}</h2>
+            ${test.variant === "treatment"
+              ? html`<p>Show this group the ${test.tierName} plan, ${money(test.tierPrice)} ${currency} ${billingLabel(test.billingPeriod)}, with an offer below.</p>`
+              : html`<p>Kept for comparison: don't show this group a new offer until the test ends.</p>`}
+          </section>`
+        : ""}
 
       <section class="panel" aria-labelledby="who-title">
         <h2 id="who-title">Who is in this group</h2>
@@ -619,6 +647,174 @@ export function settingsPage(props: { who: SignedIn; settings: Settings; saved?:
         ${ai.ready
           ? html`<p>Explanations use <code>${ai.model}</code> at <code>${ai.host}</code>.</p>`
           : html`<p>Explanations are off. Set <code>REBOUND_AI_KEY</code> in your settings and restart Rebound to turn them on.</p>`}
+      </section>`,
+  );
+}
+
+/* ------------------------------------------------------------ plans and price tests */
+
+const money = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+
+/** A product picker for pages that work on one product at a time. Hidden with no further products. */
+function productPicker(path: string, products: Product[], product: string) {
+  if (products.length === 0) return "";
+  return html`<form method="get" action="${path}" class="filters">
+    <label for="f-product">Product</label>
+    <select id="f-product" name="product">
+      <option value="main" ${product === "main" ? "selected" : ""}>Main product</option>
+      ${products.map((p) => html`<option value="${p.id}" ${product === p.id ? "selected" : ""}>${p.name}</option>`)}
+    </select>
+    <button type="submit">Show</button>
+  </form>`;
+}
+
+export function plansPage(props: {
+  who: SignedIn;
+  products: Product[];
+  product: string;
+  stats: FeatureStat[];
+  suggestions: Array<PlanSuggestion | RefinedPlan>;
+  plans: CreatedPlan[];
+  tokens: string[];
+  currency: string;
+  priceMonthly: number;
+  stripe: "test" | "live" | null;
+  aiReady: boolean;
+  polished?: boolean;
+  created?: boolean;
+  error?: string | null;
+}) {
+  const { who, products, product, stats, suggestions, plans, tokens, currency, priceMonthly, stripe, aiReady, polished = false, created = false, error = null } = props;
+  const productQuery = products.length > 0 ? `?product=${encodeURIComponent(product)}` : "";
+  return layout(
+    who,
+    "plans",
+    "Plans",
+    html`
+      <h1>Plans</h1>
+      <p class="lede">Plans built from what your free groups actually use. Each one fits groups whose main features it covers, priced against your ${money(priceMonthly)} ${currency} plan.</p>
+      ${productPicker("/admin/plans", products, product)}
+      ${created ? html`<p class="saved" role="status">Plan created in Stripe.</p>` : ""}
+      ${error ? html`<p class="error" role="alert">${error}</p>` : ""}
+      <section class="panel" aria-labelledby="use-title">
+        <h2 id="use-title">What groups use</h2>
+        ${stats.length === 0
+          ? html`<p>No feature use yet. Send <code>/api/public/usage</code> from your product to see which features groups rely on.</p>`
+          : html`<table>
+              <thead><tr><th scope="col">Feature</th><th scope="col">Groups</th><th scope="col">Times used</th></tr></thead>
+              <tbody>${stats.map((s) => html`<tr><td>${featureLabel(s.feature)}</td><td>${s.groups}</td><td>${s.uses}</td></tr>`)}</tbody>
+            </table>`}
+      </section>
+      <section class="panel" aria-labelledby="suggest-title">
+        <h2 id="suggest-title">Suggested plans</h2>
+        ${stripe === null
+          ? html`<p>To create plans in Stripe from here, set <code>REBOUND_STRIPE_KEY</code> to a secret key or a restricted key with write access to Products, Prices and Payment Links, then restart Rebound.</p>`
+          : html`<p>Plans are created in Stripe in <strong>${stripe} mode</strong>.</p>`}
+        ${suggestions.length === 0
+          ? html`<p>No suggestions yet: they appear once groups use part of your product, not all of it.</p>`
+          : html`
+              ${aiReady && !polished
+                ? html`<form method="post" action="/admin/plans/polish${productQuery}"><input type="hidden" name="product" value="${product}" /><button type="submit" class="quiet">Polish names and prices with AI</button></form>`
+                : ""}
+              ${polished ? html`<p>Names, prices and reasons below are the AI's suggestions. Change anything before you create a plan.</p>` : ""}
+              ${suggestions.map(
+                (s, i) => html`<form method="post" action="/admin/plans" class="plan">
+                  <input type="hidden" name="token" value="${tokens[i]}" />
+                  <input type="hidden" name="product" value="${product}" />
+                  ${s.features.map((f) => html`<input type="hidden" name="features" value="${f}" />`)}
+                  <p><strong>${s.features.map(featureLabel).join(", ")}</strong>: fits ${s.groupIds.length} ${s.groupIds.length === 1 ? "group" : "groups"}, about ${money(s.estimatedMonthly)} ${currency} a month if they all take it.</p>
+                  ${"rationale" in s && s.rationale ? html`<p>${s.rationale}</p>` : ""}
+                  <div class="grid2">
+                    <div class="field"><label for="p-name-${i}">Name</label><input id="p-name-${i}" name="name" value="${s.name}" required maxlength="80" /></div>
+                    <div class="field"><label for="p-price-${i}">Price per month (${currency})</label><input id="p-price-${i}" name="monthly_price" type="number" min="1" step="0.01" value="${money(s.monthlyPrice)}" required /></div>
+                  </div>
+                  <div class="field"><label for="p-desc-${i}">Description</label><input id="p-desc-${i}" name="description" maxlength="500" value="${"description" in s ? s.description : ""}" /></div>
+                  <button type="submit" ${stripe === null ? "disabled" : ""}>Create in Stripe</button>
+                </form>`,
+              )}`}
+      </section>
+      <section class="panel" aria-labelledby="created-title">
+        <h2 id="created-title">Created plans</h2>
+        ${plans.length === 0
+          ? html`<p>None yet.</p>`
+          : html`<table>
+              <thead><tr><th scope="col">Plan</th><th scope="col">Price</th><th scope="col">Features</th><th scope="col">Checkout link</th><th scope="col">Created</th></tr></thead>
+              <tbody>
+                ${plans.map(
+                  (p) => html`<tr>
+                    <td>${p.name}${p.livemode ? "" : html` <span class="chip">test mode</span>`}</td>
+                    <td>${money(p.monthlyPrice)} ${p.currency.toUpperCase()} a month</td>
+                    <td>${p.features.map(featureLabel).join(", ")}</td>
+                    <td>${p.checkoutUrl ? html`<a href="${p.checkoutUrl}" rel="noreferrer">${p.checkoutUrl}</a>` : "none: create one in Stripe"}</td>
+                    <td>${day.format(p.createdAt)} by ${p.createdBy}</td>
+                  </tr>`,
+                )}
+              </tbody>
+            </table>`}
+      </section>`,
+  );
+}
+
+export function experimentsPage(props: {
+  who: SignedIn;
+  products: Product[];
+  product: string;
+  proposals: Proposal[];
+  experiments: Experiment[];
+  currency: string;
+  started?: boolean;
+}) {
+  const { who, products, product, proposals, experiments, currency, started = false } = props;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  return layout(
+    who,
+    "experiments",
+    "Price tests",
+    html`
+      <h1>Price tests</h1>
+      <p class="lede">Try a new plan on some groups and keep every third one as a comparison, so you can see whether the plan, not time, made people pay. Payments are counted from <code>/api/public/paid</code>.</p>
+      ${productPicker("/admin/experiments", products, product)}
+      ${started ? html`<p class="saved" role="status">Price test started.</p>` : ""}
+      <section class="panel" aria-labelledby="proposals-title">
+        <h2 id="proposals-title">Suggested tests</h2>
+        ${proposals.length === 0
+          ? html`<p>No suggestions right now. They come from explained groups that are open and not already in a running test: explain a few groups first.</p>`
+          : proposals.map(
+              (p) => html`<form method="post" action="/admin/experiments" class="plan">
+                <input type="hidden" name="product" value="${product}" />
+                <h3>${p.name}</h3>
+                <p>${p.hypothesis}</p>
+                <p>${p.tier_name}: ${money(p.tier_price)} ${currency} ${billingLabel(p.billing_period)}. Covers ${plural(p.clusters, "group", "groups")}, ${plural(p.accounts, "account", "accounts")}, up to ${money(p.mrr)} ${currency} a month.</p>
+                <button type="submit" name="proposal" value="${p.key}">Start this test</button>
+              </form>`,
+            )}
+      </section>
+      <section class="panel" aria-labelledby="tests-title">
+        <h2 id="tests-title">Your tests</h2>
+        ${experiments.length === 0
+          ? html`<p>None yet.</p>`
+          : experiments.map((e) => {
+              const r = e.result;
+              return html`<article class="plan">
+                <h3>${e.name} <span class="chip">${e.status === "running" ? "Running" : "Concluded"}</span></h3>
+                <p>${e.tierName}: ${money(e.tierPrice)} ${currency} ${billingLabel(e.billingPeriod)}. Started ${day.format(e.startedAt)}${e.concludedAt ? html`, ended ${day.format(e.concludedAt)}` : ""}.</p>
+                <table>
+                  <thead><tr><th scope="col"></th><th scope="col">Paid</th><th scope="col">Rate</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row">Shown the new plan</th><td>${r.treatmentConverted} of ${r.treatment} paid</td><td>${pct(r.treatmentRate)}</td></tr>
+                    <tr><th scope="row">Comparison</th><td>${r.controlConverted} of ${r.control} paid</td><td>${pct(r.controlRate)}</td></tr>
+                  </tbody>
+                </table>
+                <p>Difference: ${r.lift >= 0 ? "+" : ""}${pct(r.lift)}. Paying now: ${money(r.recovered)} ${currency} a month.${r.control === 0 ? " There is no comparison group: a test needs three or more groups for one." : r.exposed < 10 ? " With so few groups, treat this as a hint, not proof." : ""}</p>
+                <p>${e.groups.map((g, i) => html`${i > 0 ? ", " : ""}<a href="/admin/groups/${g.id}">${g.label}</a> (${g.variant === "treatment" ? "new plan" : "comparison"})`)}</p>
+                <div class="actions">
+                  ${e.status === "running"
+                    ? html`<form method="post" action="/admin/experiments/${e.id}/conclude"><button type="submit" class="quiet">End the test</button></form>`
+                    : ""}
+                  <form method="post" action="/admin/experiments/${e.id}/delete"><button type="submit" class="quiet">Delete</button></form>
+                </div>
+              </article>`;
+            })}
       </section>`,
   );
 }

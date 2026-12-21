@@ -103,7 +103,7 @@ Details, deletion requests and retention: [Privacy and data](docs/privacy.md).
 
 ## Core or Cloud
 
-**Rebound Cloud** is the hosted version, for teams that would rather not run a server and want help turning groups into paying customers. See [find-loyal-leads.lovable.app](https://find-loyal-leads.lovable.app).
+Everything is in both. **Rebound Cloud** is the hosted version: no servers to run, AI included, updates and backups done for you, and help from people who turn groups into paying customers every day. See [find-loyal-leads.lovable.app](https://find-loyal-leads.lovable.app).
 
 | | Core (this repo) | Rebound Cloud |
 |---|:---:|:---:|
@@ -117,7 +117,10 @@ Details, deletion requests and retention: [Privacy and data](docs/privacy.md).
 | Record which features each group uses | ✓ | ✓ |
 | Track contacted, real shared use and converted | ✓ | ✓ |
 | Record which accounts start paying | ✓ | ✓ |
-| Plan builder and price tests | | ✓ |
+| Plan builder, created in Stripe | with your own Stripe key | ✓ |
+| Price tests with a comparison group | ✓ | ✓ |
+| Hosting, updates and backups | you run it | ✓ done for you |
+| Support | community | ✓ |
 
 The snippet works with both: the same calls do the same things on either.
 
