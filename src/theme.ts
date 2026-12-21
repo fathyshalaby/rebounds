@@ -1,4 +1,4 @@
-/** Shared look for the landing page and the admin screen. */
+/** Shared look for the admin screen. */
 export const TOKENS = `
   :root {
     --ink: #0b1c2e;
@@ -64,7 +64,3 @@ export const TOKENS = `
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 `;
-
-export const GITHUB = "https://github.com/fathyshalaby/rebounds";
-export const CLOUD = "https://find-loyal-leads.lovable.app";
-export const DOCS = `${GITHUB}/blob/main/docs/getting-started.md`;

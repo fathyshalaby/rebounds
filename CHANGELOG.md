@@ -6,8 +6,7 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 
 ### Added
 
-- A public landing page at `/`, with the grouping demo, privacy notes and setup snippet. `/admin` stays the password-protected screen.
-- Shared branding and motion on the landing page and the admin screen.
+- Branding and motion on the admin screen. `/` still sends people to `/admin`.
 
 - The playbook: full documentation in [`docs/`](docs/README.md), covering getting started, integration, how grouping works, self-hosting, configuration, upgrading, privacy, the API, architecture and an FAQ.
 - `npm run demo` loads 18 made-up sign-ups into a test install, so you can try the admin screen before adding the snippet.

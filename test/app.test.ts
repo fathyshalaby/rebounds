@@ -177,22 +177,14 @@ describe.skipIf(!url)("Rebound core against Postgres", () => {
     expect(await res.text()).toContain("window.Rebound");
   });
 
-  it("serves a public landing page instead of sending visitors to admin", async () => {
+  it("sends the home page to the admin screen", async () => {
     const res = await app.request("/");
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toContain("html");
-    const body = await res.text();
-    expect(body).toContain("Every missed shot is a second chance.");
-    expect(body).toContain("Open admin");
-    expect(body).toContain("/site.js");
-    expect(body).not.toContain("REBOUND_ADMIN_PASSWORD");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/admin");
     expect((await app.request("/admin")).status).toBe(401);
   });
 
-  it("serves the landing script and brand images", async () => {
-    const js = await app.request("/site.js");
-    expect(js.headers.get("content-type")).toContain("javascript");
-    expect(await js.text()).toContain("group-demo");
+  it("serves the admin brand images", async () => {
     const boards = await app.request("/boards.svg");
     expect(boards.headers.get("content-type")).toContain("image/svg+xml");
     expect(await boards.text()).toContain("Boards, the Rebound mascot");

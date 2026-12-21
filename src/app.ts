@@ -10,7 +10,6 @@ import { secureHeaders } from "hono/secure-headers";
 import { adminPage } from "./admin.js";
 import type { Config } from "./config.js";
 import type { Sql } from "./db.js";
-import { landingPage } from "./landing.js";
 import {
   emailRoot,
   fingerprint,
@@ -26,7 +25,6 @@ import {
 import { listGroups, recordFeatureUse, recordPaid, recordSignup, totals, updateGroup } from "./store.js";
 
 const SNIPPET = readFileSync(new URL("../public/rebound.js", import.meta.url), "utf8");
-const SITE_JS = readFileSync(new URL("../public/site.js", import.meta.url), "utf8");
 const BOARDS = readFileSync(new URL("../public/boards.svg", import.meta.url));
 const FAVICON = readFileSync(new URL("../public/favicon.svg", import.meta.url));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,18 +52,7 @@ export function createApp(sql: Sql, config: Config) {
     return c.json({ error: "Service unavailable." }, 503);
   };
 
-  app.get("/", (c) => {
-    c.header("X-Content-Type-Options", "nosniff");
-    c.header("Referrer-Policy", "no-referrer");
-    c.header("X-Frame-Options", "SAMEORIGIN");
-    return c.html(landingPage());
-  });
-  app.get("/site.js", (c) =>
-    c.body(SITE_JS, 200, {
-      "Content-Type": "text/javascript; charset=utf-8",
-      "Cache-Control": "no-cache",
-    }),
-  );
+  app.get("/", (c) => c.redirect("/admin"));
   app.get("/boards.svg", (c) => c.body(BOARDS, 200, { "Content-Type": "image/svg+xml; charset=utf-8", ...PUBLIC_FILE }));
   app.get("/favicon.svg", (c) => c.body(FAVICON, 200, { "Content-Type": "image/svg+xml; charset=utf-8", ...PUBLIC_FILE }));
   app.get("/health", async (c) => {

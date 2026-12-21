@@ -28,7 +28,6 @@ const STYLE = `
   }
   .top .wrap { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:68px; }
   .top .brand { color:#fff; }
-  .top a.home { color:#c5d2de; text-decoration:none; font-size:14px; font-weight:650; }
   main { padding: 32px 0 72px; }
   header.page { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; }
   h1 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.04em; margin: 0; }
@@ -124,7 +123,6 @@ export function adminPage(props: {
     <div class="top">
       <div class="wrap">
         <a class="brand" href="/admin"><img src="/favicon.svg" alt="" /> Rebound</a>
-        <a class="home" href="/">Back to the site</a>
       </div>
     </div>
     <main class="wrap">

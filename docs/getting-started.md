@@ -54,9 +54,9 @@ This sends 18 made-up sign-ups through the same API your product will use: a per
 
 `npm run demo` reads your keys from `.env` and talks to `http://localhost:3000` (or the `PORT` in `.env`). To point it somewhere else, set `REBOUND_URL`.
 
-## 4. Open the site and the admin screen
+## 4. Open the admin screen
 
-Go to <http://localhost:3000> for the landing page, then <http://localhost:3000/admin>. Sign in with the user name `admin` and the `REBOUND_ADMIN_PASSWORD` from `.env`.
+Go to <http://localhost:3000/admin>. Sign in with the user name `admin` and the `REBOUND_ADMIN_PASSWORD` from `.env`.
 
 You should see 5 groups holding 15 of the 18 sign-ups, largest first. For each group you can read the masked email addresses, the features it used and whether any account pays. Pick a status and add a note to keep track of what you decided:
 

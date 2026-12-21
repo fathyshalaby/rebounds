@@ -12,7 +12,6 @@ flowchart LR
   end
   subgraph rebound["Rebound (your server)"]
     api["HTTP API<br/>Hono on Node.js"]
-    site["Landing page<br/>/"]
     admin["Admin screen<br/>/admin"]
   end
   db[("PostgreSQL<br/>groups and signups")]
@@ -23,7 +22,6 @@ flowchart LR
   api --> db
   admin --> db
   team -- "admin password" --> admin
-  visitors(["Visitors"]) --> site
 ```
 
 ## What happens on a sign-up
@@ -79,10 +77,8 @@ The schema is in [`migrations/001_core.sql`](../migrations/001_core.sql).
 | [`src/app.ts`](../src/app.ts) | Every HTTP route, key check and input check. |
 | [`src/signals.ts`](../src/signals.ts) | Mailbox roots, masking, fingerprints, input rules, key generation. |
 | [`src/store.ts`](../src/store.ts) | All database reads and writes, including grouping and merging. |
-| [`src/landing.ts`](../src/landing.ts) | The public landing page, as server-rendered HTML. |
 | [`src/admin.ts`](../src/admin.ts) | The admin screen, as server-rendered HTML. |
-| [`src/theme.ts`](../src/theme.ts) | Shared colours, type and buttons for the site and the admin screen. |
-| [`public/site.js`](../public/site.js) | Landing-page motion: grouping demo, copy button, scroll reveals. |
+| [`src/theme.ts`](../src/theme.ts) | Shared colours, type and buttons for the admin screen. |
 | [`src/db.ts`](../src/db.ts) | The database connection and the migration runner. |
 | [`public/rebound.js`](../public/rebound.js) | The browser snippet. No dependencies, no build step. |
 | [`scripts/demo-seed.ts`](../scripts/demo-seed.ts) | The demo data behind `npm run demo`. |
@@ -93,7 +89,6 @@ The schema is in [`migrations/001_core.sql`](../migrations/001_core.sql).
 - **One lock for sign-ups.** Grouping takes a database lock, so two sign-ups arriving together can't build two groups for one person. Sign-ups are a low-volume event, so this costs nothing in practice.
 - **Answers that don't tell.** Public replies are the same whether or not an account was linked.
 - **The admin screen is plain HTML.** No front-end build, and no JavaScript. It sends strict security headers, and refuses form posts from other sites because browsers send the password automatically.
-- **The landing page is public.** `/` explains the core, with a small script for the grouping demo. It never reads the database.
 - **Fail quietly in the browser, loudly on the server.** The snippet never breaks your page; the server logs every failure and refuses to start with bad settings.
 - **Database changes are all or nothing.** See [Upgrading](upgrading.md#how-database-changes-work).
 
