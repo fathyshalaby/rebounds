@@ -122,8 +122,12 @@ export type Measurement = {
   controlRate: number;
   lift: number;
   recovered: number;
+  /** Monthly money from groups that were given the new plan. */
+  treatmentRecovered: number;
   exposed: number;
 };
+
+const paidMonthly = (rows: Enrollment[]) => rows.reduce((s, e) => s + (e.converted ? Number(e.recovered_mrr) : 0), 0);
 
 export function measure(enrollments: Enrollment[]): Measurement {
   const t = enrollments.filter((e) => e.variant === "treatment");
@@ -140,9 +144,27 @@ export function measure(enrollments: Enrollment[]): Measurement {
     treatmentRate,
     controlRate,
     lift: treatmentRate - controlRate,
-    recovered: enrollments.reduce((s, e) => s + (e.converted ? Number(e.recovered_mrr) : 0), 0),
+    recovered: paidMonthly(enrollments),
+    treatmentRecovered: paidMonthly(t),
     exposed: enrollments.length,
   };
+}
+
+/** Splits groups into those that get the new plan and a third held back, chosen by chance. */
+export function splitGroups(ids: string[], random: () => number = Math.random) {
+  const shuffled = [...ids];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
+  }
+  return shuffled.map((id, i) => ({ id, variant: (i % 3 === 2 ? "control" : "treatment") as "treatment" | "control" }));
+}
+
+/** With fewer groups than this in either half, a difference can easily be luck. */
+export const ENOUGH_GROUPS = 30;
+
+export function tooFewToTell(m: Measurement) {
+  return m.treatment < ENOUGH_GROUPS || m.control < ENOUGH_GROUPS;
 }
 
 export function pct(value: number) {

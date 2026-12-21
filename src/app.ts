@@ -707,9 +707,13 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
   admin.get("/experiments", async (c) => {
     if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
     const { products, product, productId } = await oneProduct(c.req.query("product"));
-    const [{ settings, proposals }, experiments] = await Promise.all([proposalsFor(productId), listExperiments(sql, productId)]);
+    const [{ settings, proposals }, experiments, live] = await Promise.all([
+      proposalsFor(productId),
+      listExperiments(sql, productId),
+      liveOfferGroups(sql),
+    ]);
     return c.html(
-      experimentsPage({ who: c.get("who"), products, product, proposals, experiments, currency: settings.currency, started: c.req.query("started") === "1" }),
+      experimentsPage({ who: c.get("who"), products, product, proposals, experiments, live, currency: settings.currency, started: c.req.query("started") === "1" }),
     );
   });
   admin.post("/experiments", async (c) => {

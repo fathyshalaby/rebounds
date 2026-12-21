@@ -28,6 +28,9 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 
 ### Fixed
 
+- Price tests: the comparison groups are now shown no offer while a test runs. They are chosen by chance rather than by order, "paying now" counts only the side shown the new plan, the page warns when that side has no offer switched on, and fewer than 30 groups a side is called too few to trust.
+- The snippet can wait for the visitor's permission: with `data-consent="wait"` nothing is stored or sent until `Rebound.consent(true)`.
+- A "throttle" recommendation now says that Rebound itself doesn't limit or block anyone.
 - `npm start`, `npm run dev` and `npm run migrate` now read `.env`, so running without Docker works as documented.
 - Plans in currencies without cents (yen, won and others) are created at the right price; before, Stripe was sent a hundred times the amount.
 - The daily clean-up works however many sign-ups have expired, and wipes network and browser-setup clues first.

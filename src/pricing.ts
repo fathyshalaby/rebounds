@@ -3,7 +3,7 @@
  * (product_id IS NOT DISTINCT FROM), like linking and offers.
  */
 import type { Sql } from "./db.js";
-import { measure, type ClusterLike, type Measurement, type Proposal } from "./experiments.js";
+import { measure, splitGroups, type ClusterLike, type Measurement, type Proposal } from "./experiments.js";
 import type { PlanGroup } from "./plans.js";
 import type { ProductId } from "./store.js";
 
@@ -135,9 +135,10 @@ export type Experiment = {
 };
 
 /**
- * Starts a price test from a proposal. Every third group is kept as the control, so the
- * test shows whether the new plan, not time, made the difference. Groups already in a
- * running test are left out; returns null when no group is left.
+ * Starts a price test from a proposal. A third of the groups, chosen by chance, are kept as
+ * the control and shown no offer while the test runs, so the test shows whether the new
+ * plan, not time, made the difference. Groups already in a running test are left out;
+ * returns null when no group is left.
  */
 export async function createExperiment(sql: Sql, productId: ProductId, proposal: Proposal): Promise<string | null> {
   return sql.begin(async (tx) => {
@@ -156,7 +157,7 @@ export async function createExperiment(sql: Sql, productId: ProductId, proposal:
       values (${productId}, ${proposal.key}, ${proposal.name}, ${proposal.hypothesis}, ${proposal.tier_name},
               ${proposal.tier_price}, ${proposal.billing_period}, ${proposal.targets_cause})
       returning id`;
-    const rows = free.map((groupId, i) => ({ experiment_id: row!.id, group_id: groupId, variant: i % 3 === 2 ? "control" : "treatment" }));
+    const rows = splitGroups(free).map(({ id, variant }) => ({ experiment_id: row!.id, group_id: id, variant }));
     await tx`insert into experiment_groups ${tx(rows, "experiment_id", "group_id", "variant")}`;
     return row!.id;
   });
