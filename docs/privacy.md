@@ -22,6 +22,8 @@ For each sign-up, the `signups` table holds:
 
 For each group, the `groups` table holds a label, a status, your note and the feature counts.
 
+For your own team, the `users` table holds each teammate's name, role and a scrypt hash of their password. The `products` table holds each product's name, its public key and a SHA-256 fingerprint of its server key.
+
 The retention period is 13 months since the account was last seen, unless you set `REBOUND_RETENTION_MONTHS`.
 
 ## What is not stored
