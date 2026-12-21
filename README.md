@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-    <img src="assets/banner-light.svg" alt="Rebound: turn repeat free sign-ups into paying customers. Three free accounts are linked into one group and become one paid plan." width="100%">
+    <img src="assets/banner-light.svg" alt="Rebound: turn repeat free sign-ups into new MRR. Three free accounts are linked into one group and become one paid plan." width="100%">
   </picture>
 </p>
 

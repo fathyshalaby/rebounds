@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="1280" height="440" role="img" aria-labelledby="bt">
-<title id="bt">Rebound. Turn repeat free sign-ups into paying customers. Three free accounts are linked into one group and become one paid plan.</title>
+<title id="bt">Rebound. Turn repeat free sign-ups into new MRR. Three free accounts are linked into one group and become new MRR.</title>
 <rect width="1280" height="440" fill="#102a43"/>
 <text x="72" y="150" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="96" font-weight="800" letter-spacing="-3" fill="#f6f7f4">Rebound</text>
-<text x="72" y="214" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#f6f7f4">Turn repeat free sign-ups into paying customers.</text>
+<text x="72" y="214" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#f6f7f4">Turn repeat free sign-ups into new MRR.</text>
 <text x="72" y="262" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="23" font-weight="400" fill="#9fb3c8">Find the people who keep making free accounts on your product,</text>
 <text x="72" y="294" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="23" font-weight="400" fill="#9fb3c8">see what they use, and win them back as paying customers.</text>
 <rect x="72" y="322" width="153" height="38" rx="19" fill="#173656" stroke="#2a4a6b" stroke-width="2"/>
@@ -24,6 +24,6 @@
 <path d="M996.0 134.0 H1007.2 V281.20000000000005 H996.0 M1007.2 207.60000000000002 H1063.2" stroke="#9fb3c8" stroke-width="2.4000000000000004" fill="none" stroke-linejoin="round"/>
 <path d="M1053.6 198.0 L1064.8 207.60000000000002 L1053.6 217.2" stroke="#9fb3c8" stroke-width="2.4000000000000004" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="1077.6" y="166.0" width="160.0" height="83.2" rx="11.200000000000001" fill="#3ddc97"/>
-<text x="1096.8" y="199.60000000000002" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14.4" font-weight="600" fill="#102a43" opacity="0.85">One customer</text>
-<text x="1096.8" y="228.4" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22.400000000000002" font-weight="800" fill="#102a43">Paid plan</text>
+<text x="1096.8" y="199.60000000000002" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14.4" font-weight="600" fill="#102a43" opacity="0.85">One paid plan</text>
+<text x="1096.8" y="228.4" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22.400000000000002" font-weight="800" fill="#102a43">+ New MRR</text>
 </svg>
