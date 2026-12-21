@@ -111,13 +111,13 @@ Details, deletion requests and retention: [Privacy and data](docs/privacy.md).
 | Group accounts that share a browser or mailbox | ✓ | ✓ |
 | More clues: network and browser setup, throwaway mail | ✓ | ✓ |
 | Deletion requests and automatic retention | ✓ | ✓ |
+| Team sign-ins with roles, and up to 20 more products | ✓ | ✓ |
 | Record which features each group uses | ✓ | ✓ |
 | Track contacted, real shared use and converted | ✓ | ✓ |
 | Record which accounts start paying | ✓ | ✓ |
 | AI explanation of why a group hasn't paid | | ✓ |
 | Offers shown inside your product | | ✓ |
 | Plan builder and price tests | | ✓ |
-| Teams and several products per workspace | | ✓ |
 
 The snippet works with both: the same calls do the same things on either.
 

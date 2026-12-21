@@ -8,7 +8,9 @@ Every call Rebound answers, with its key, body and replies. The snippet uses the
 |---|---|---|
 | Public key (`rb_pub_...`) | In the JSON body, as `key` | Anyone. It sits in your web page. |
 | Server key (`rb_sec_...`) | `Authorization: Bearer <key>` header | Only your servers. |
-| Admin password | Browser sign-in for `/admin`, user name `admin` | Only the people who run Rebound. |
+| Admin password | Browser sign-in for `/admin`: the owner as `admin`, teammates with their own name | Only the people who run Rebound. |
+
+Each product has its own public and server key: the keys in your settings are the main product's, and further products get theirs on the admin screen. A call only ever reads or changes its own product's accounts. See [Teams and products](teams-and-products.md).
 
 ## Endpoints
 
@@ -26,7 +28,7 @@ Every call Rebound answers, with its key, body and replies. The snippet uses the
 | `GET /rebound.js` | none | browser: the snippet |
 | `GET /boards.svg`, `/favicon.svg` | none | admin branding |
 | `GET /health` | none | your monitoring |
-| `GET /admin` | admin password | people |
+| `GET /admin` | your name and password | people |
 
 Endpoints under `/api/public` accept calls from any website (CORS `*`) and refuse bodies over 8 KB.
 
@@ -107,6 +109,7 @@ curl https://rebound.yourcompany.com/api/groups?status=open \
   "groups": [
     {
       "id": "0b6f9a3e-...",
+      "productId": null,
       "label": "group-48b53e",
       "status": "open",
       "note": "",
@@ -132,7 +135,7 @@ curl https://rebound.yourcompany.com/api/groups?status=open \
 }
 ```
 
-`emails` holds masked addresses, one per distinct masked form. `confidence` (0 to 1) says how sure Rebound is that one person or team is behind the group. Each member lists `reasons` it's linked: `same browser`, `same mailbox`, `same network and setup` or `throwaway email`.
+`productId` is `null` for the main product. `emails` holds masked addresses, one per distinct masked form. `confidence` (0 to 1) says how sure Rebound is that one person or team is behind the group. Each member lists `reasons` it's linked: `same browser`, `same mailbox`, `same network and setup` or `throwaway email`.
 
 ### `POST /api/public/forget`
 
@@ -149,7 +152,7 @@ Reply: `200 {"ok": true, "removed": 1}`. `removed` is `0` when Rebound had nothi
 
 ### `POST /api/purge`
 
-Runs the clean-up now: deletes sign-ups not seen for `REBOUND_RETENTION_MONTHS` months and wipes network and setup fingerprints older than 30 days. Rebound already runs it daily; call it from your own scheduler if your host stops idle processes.
+Takes any product's server key. Runs the clean-up now, for every product: deletes sign-ups not seen for `REBOUND_RETENTION_MONTHS` months and wipes network and setup fingerprints older than 30 days. Rebound already runs it daily; call it from your own scheduler if your host stops idle processes.
 
 Reply: `200 {"ok": true, "removed": 3}`, the number of sign-ups deleted.
 

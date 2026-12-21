@@ -10,7 +10,7 @@ Rebound reads eight settings from the environment. With Docker Compose they come
 | `PORT` | no | 1 to 65535, default `3000` | The port Rebound listens on. |
 | `REBOUND_PUBLIC_KEY` | yes | At least 8 characters | Goes in the `<script>` tag on your site. Safe to be public. |
 | `REBOUND_SERVER_KEY` | yes | At least 32 characters, different from the public key | For calls from your own server: reporting payments and reading groups. Keep it private. |
-| `REBOUND_ADMIN_PASSWORD` | yes | At least 12 characters | Password for `/admin`, with the user name `admin`. |
+| `REBOUND_ADMIN_PASSWORD` | yes | At least 12 characters | The owner's password for `/admin`, with the user name `admin`. Teammates get their own on the Team page. |
 | `REBOUND_SECRET` | yes | At least 32 characters | Salts the email, browser and network fingerprints. Set it once. |
 | `REBOUND_TRUST_PROXY` | no | `true` or `false`, default `false` | Read the visitor's network from `X-Forwarded-For`. Turn it on only behind a proxy you run, such as nginx or Caddy. |
 | `REBOUND_RETENTION_MONTHS` | no | 1 to 120, default `13` | Delete sign-ups not seen for this many months. See [Privacy and data](privacy.md). |
@@ -32,7 +32,7 @@ Run `npm run keys` for fresh keys.
 | Admin password | Change it in `.env` and restart. | Everyone signs in again. |
 | `REBOUND_SECRET` | Avoid it. | New sign-ups can no longer be matched with earlier ones. Change it only if you believe it leaked, and expect grouping to start over. |
 
-There is one public key, one server key and one admin user per install. To keep two products apart, run two installs with two databases.
+The keys here belong to the main product, and the admin password is the owner's. Teammates get their own passwords, and further products their own keys, on the admin screen; see [Teams and products](teams-and-products.md).
 
 ## Docker and the port
 

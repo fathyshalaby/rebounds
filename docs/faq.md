@@ -30,7 +30,11 @@ Usually that's a shared computer, like a family laptop. Open **Why these account
 
 ### Can I run it for more than one product?
 
-Each install has one set of keys and one database. Run one install per product, or use Rebound Cloud, which holds several products in one workspace.
+Yes: add up to 20 more on the **Products** page, each with its own keys. Accounts are only ever grouped within one product. See [Teams and products](teams-and-products.md).
+
+### Can my team sign in with their own passwords?
+
+Yes. Add them on the **Team** page as members or admins. See [Teams and products](teams-and-products.md).
 
 ### How is this different from Rebound Cloud?
 
