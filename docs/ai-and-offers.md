@@ -58,6 +58,8 @@ Never emails (not even masked ones), account ids, browser ids or fingerprints. F
 
 **The draft never gives the person away.** If it mentions accounts, sign-ups, browsers, devices, limits, resets, "noticed", "tracked" or "again", Rebound asks the model once more. If the second answer still does, it keeps it and warns you to check the draft before sending.
 
+A "throttle" recommendation is advice only: Rebound doesn't limit or block anyone.
+
 "Do nothing" is a real answer: a family on one laptop, or a group nobody in will pay. Then no offer can be switched on for that group.
 
 ## Offers inside your product
@@ -93,6 +95,8 @@ Only when all of these hold, checked in the code and again by the database:
 - the group isn't marked **Real shared use** or **Converted**;
 - nobody in the group, and nobody on that browser, pays;
 - the latest explanation doesn't recommend "do nothing" or "throttle".
+
+And while a [price test](plans-and-price-tests.md) keeps the group for comparison, it is shown no offer (this one is checked in the code only).
 
 Marking a group Real shared use or Converted, a payment report, or a new "do nothing" explanation switches its offer off.
 

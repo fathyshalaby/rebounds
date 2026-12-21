@@ -53,6 +53,20 @@ curl -X POST https://rebound.yourcompany.com/api/public/signup \
   -d '{"key": "rb_pub_...", "account_id": "user_123", "device": "<the device id>", "email": "ada@example.com"}'
 ```
 
+### Waiting for permission
+
+If you need the visitor's permission before storing anything in their browser, add `data-consent="wait"` to the script tag and pass their answer on:
+
+```html
+<script src="https://rebound.yourcompany.com/rebound.js" data-key="rb_pub_..." data-consent="wait"></script>
+```
+
+```js
+Rebound.consent(true); // or false
+```
+
+Until you pass `true`, nothing is stored or sent: `Rebound.signup(...)` resolves to `null` straight away and is sent if they agree on that page, `offer()` resolves to `null` and `deviceId()` returns `null`. `false` drops those sign-ups and forgets the browser. Pass the answer on every page, from your own consent tool: the snippet doesn't remember it.
+
 ## 2. Track features (optional)
 
 Where people use something you care about, report it with a short name you choose:
@@ -96,7 +110,7 @@ await fetch("https://rebound.yourcompany.com/api/public/paid", {
 
 ## Rebound never breaks your page
 
-Every snippet call catches its own errors and resolves to `null` if Rebound is slow, down or blocked. Sign-ups keep working either way. The snippet stores one random id in the browser's local storage under `rebound_device`, and collects nothing else.
+Every snippet call catches its own errors and resolves to `null` if Rebound is slow, down or blocked. Sign-ups keep working either way. The snippet stores one random id in the browser's local storage under `rebound_device`. With a sign-up it also sends the time zone, language and screen size; it collects nothing else.
 
 ## Offer calls
 

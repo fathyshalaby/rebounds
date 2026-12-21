@@ -3,7 +3,7 @@ import { html, raw } from "hono/html";
 import { GROUP_STATUSES, type GroupStatus } from "./signals.js";
 import type { GroupRow, LinkReason } from "./store.js";
 import type { Diagnosis, SavedOffer, Settings } from "./advice.js";
-import { billingLabel, pct, type Proposal } from "./experiments.js";
+import { billingLabel, pct, tooFewToTell, type Proposal } from "./experiments.js";
 import { featureLabel, type FeatureStat, type PlanSuggestion } from "./plans.js";
 import type { RefinedPlan } from "./plans-ai.js";
 import type { CreatedPlan, Experiment, GroupTest } from "./pricing.js";
@@ -461,7 +461,7 @@ export function groupPage(props: {
             <h2 id="test-title">In a price test: ${test.name}</h2>
             ${test.variant === "treatment"
               ? html`<p>Show this group the ${test.tierName} plan, ${money(test.tierPrice)} ${currency} ${billingLabel(test.billingPeriod)}, with an offer below.</p>`
-              : html`<p>Kept for comparison: don't show this group a new offer until the test ends.</p>`}
+              : html`<p>Kept for comparison: Rebound shows this group no offer until the test ends. Don't offer them the new plan yourself either.</p>`}
           </section>`
         : ""}
 
@@ -490,6 +490,9 @@ export function groupPage(props: {
           ? html`<p style="color:var(--ink);font-size:15px">${d.diagnosis}</p>
               <p><b>${CATEGORY_LABEL[d.category] ?? d.category}</b> · Recommended: <b>${d.offer_type}</b></p>
               <p>${d.confidence_note}</p>
+              ${d.offer_type === "throttle"
+                ? html`<p class="hint">Rebound doesn't limit or block anyone. If you decide to limit their free use, that happens in your product.</p>`
+                : ""}
               <h3 style="font-size:15px;margin:14px 0 6px">${d.offer_type === "do nothing" ? "Why no message" : "A message you could send"}</h3>
               <div class="draft">${d.offer_draft}</div>
               <p style="margin-top:8px;font-size:13px">Explained ${day.format(d.createdAt)}.</p>`
@@ -503,7 +506,11 @@ export function groupPage(props: {
         <h2 id="offer-title">Offer inside your product</h2>
         <p>Shown where your product calls <code>Rebound.offer()</code>, only to this group's browsers. It never says why it's shown.
           ${offer ? html` Seen by ${counts.views} ${counts.views === 1 ? "view" : "views"}, ${counts.accepts} accepted.` : ""}
-          ${offer?.live ? html` <span class="live">Live now.</span>` : ""}</p>
+          ${offer?.live
+            ? test?.variant === "control"
+              ? html` <b>Paused by the price test.</b>`
+              : html` <span class="live">Live now.</span>`
+            : ""}</p>
         ${blocked ? html`<p class="hint">${blocked}</p>` : ""}
         ${!manage
           ? html`<p class="hint">Only the owner or an admin can change offers.</p>`
@@ -702,9 +709,11 @@ export function experimentsPage(props: {
   proposals: Proposal[];
   experiments: Experiment[];
   currency: string;
+  /** Groups whose offer is being shown. */
+  live: Set<string>;
   started?: boolean;
 }) {
-  const { who, products, product, proposals, experiments, currency, started = false } = props;
+  const { who, products, product, proposals, experiments, currency, live, started = false } = props;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   return layout(
     who,
@@ -712,7 +721,7 @@ export function experimentsPage(props: {
     "Price tests",
     html`
       <h1>Price tests</h1>
-      <p class="lede">Try a new plan on some groups and keep every third one as a comparison, so you can see whether the plan, not time, made people pay. Payments are counted from <code>/api/public/paid</code>.</p>
+      <p class="lede">Try a new plan on some groups and keep a third, chosen by chance, as a comparison, so you can see whether the plan, not time, made people pay. The comparison groups are shown no offer while the test runs. Payments are counted from <code>/api/public/paid</code>.</p>
       ${productPicker("/admin/experiments", products, product)}
       ${started ? html`<p class="saved" role="status">Price test started.</p>` : ""}
       <section class="panel" aria-labelledby="proposals-title">
@@ -735,9 +744,14 @@ export function experimentsPage(props: {
           ? html`<p>None yet.</p>`
           : experiments.map((e) => {
               const r = e.result;
+              const unshown =
+                e.status === "running" ? e.groups.filter((g) => g.variant === "treatment" && !live.has(g.id)).length : 0;
               return html`<article class="plan">
                 <h3>${e.name} <span class="chip">${e.status === "running" ? "Running" : "Concluded"}</span></h3>
                 <p>${e.tierName}: ${money(e.tierPrice)} ${currency} ${billingLabel(e.billingPeriod)}. Started ${day.format(e.startedAt)}${e.concludedAt ? html`, ended ${day.format(e.concludedAt)}` : ""}.</p>
+                ${unshown > 0
+                  ? html`<p class="error">${plural(unshown, "group that should see the new plan has", "groups that should see the new plan have")} no offer switched on. Open each one and switch its offer on, or the test compares nothing.</p>`
+                  : ""}
                 <table>
                   <thead><tr><th scope="col"></th><th scope="col">Paid</th><th scope="col">Rate</th></tr></thead>
                   <tbody>
@@ -745,7 +759,12 @@ export function experimentsPage(props: {
                     <tr><th scope="row">Comparison</th><td>${r.controlConverted} of ${r.control} paid</td><td>${pct(r.controlRate)}</td></tr>
                   </tbody>
                 </table>
-                <p>Difference: ${r.lift >= 0 ? "+" : ""}${pct(r.lift)}. Paying now: ${money(r.recovered)} ${currency} a month.${r.control === 0 ? " There is no comparison group: a test needs three or more groups for one." : r.exposed < 10 ? " With so few groups, treat this as a hint, not proof." : ""}</p>
+                <p>Difference: ${r.lift >= 0 ? "+" : ""}${pct(r.lift)}. Paying now on the new plan's side: ${money(r.treatmentRecovered)} ${currency} a month.</p>
+                ${r.control === 0
+                  ? html`<p class="hint">There is no comparison group: a test needs three or more groups for one.</p>`
+                  : tooFewToTell(r)
+                    ? html`<p class="hint">Too few groups to trust: with fewer than 30 on each side a difference can easily be luck.</p>`
+                    : ""}
                 <p>${e.groups.map((g, i) => html`${i > 0 ? ", " : ""}<a href="/admin/groups/${g.id}">${g.label}</a> (${g.variant === "treatment" ? "new plan" : "comparison"})`)}</p>
                 <div class="actions">
                   ${e.status === "running"

@@ -220,6 +220,56 @@ describe.skipIf(!TEST_DATABASE_URL)("plan builder and price tests", () => {
     }
   });
 
+  it("shows the comparison group no offer while the test runs", async () => {
+    const ids = [
+      await makeGroup("ana", { exports: 3 }, "price-sensitive"),
+      await makeGroup("ben", { exports: 2 }, "price-sensitive"),
+      await makeGroup("cai", { exports: 2 }, "price-sensitive"),
+    ];
+    const offer = { headline: "Solo plan", body: "More room.", price: "10", period: "monthly", cta: "Start", checkout_url: "https://pay.example.com/solo", live: "on" };
+    for (const id of ids) expect((await post(`/admin/groups/${id}/offer`, owner, offer)).status).toBe(303);
+    expect((await post("/admin/experiments", owner, { proposal: "starter-step" })).status).toBe(303);
+
+    const rows = await sql<{ group_id: string; variant: string }[]>`select group_id, variant from experiment_groups`;
+    const control = rows.find((r) => r.variant === "control")!.group_id;
+    const shown = rows.find((r) => r.variant === "treatment")!.group_id;
+    const deviceOf = (group: string) => `device-${["ana", "ben", "cai"][ids.indexOf(group)]!}-0123456789`;
+    const offerFor = async (group: string) => {
+      const res = await app.request(`/api/public/offer?key=${config.publicKey}&device=${deviceOf(group)}`);
+      return ((await res.json()) as { offer: unknown }).offer;
+    };
+
+    expect(await offerFor(shown)).toMatchObject({ headline: "Solo plan" });
+    expect(await offerFor(control)).toBeNull();
+    await api("/api/public/offer-accepted", { key: config.publicKey, device: deviceOf(control) });
+    expect(await sql`select 1 from offer_events where group_id = ${control}`).toHaveLength(0);
+
+    const controlPage = await (await get(`/admin/groups/${control}`, owner)).text();
+    expect(controlPage).toContain("Paused by the price test");
+    expect(controlPage).not.toContain("Live now.");
+
+    const [experiment] = await sql<{ id: string }[]>`select id from experiments`;
+    await post(`/admin/experiments/${experiment!.id}/conclude`, owner);
+    expect(await offerFor(control)).toMatchObject({ headline: "Solo plan" });
+  });
+
+  it("warns when the new plan isn't being shown and when there are too few groups to tell", async () => {
+    await makeGroup("ana", { exports: 3 }, "price-sensitive");
+    await makeGroup("ben", { exports: 2 }, "price-sensitive");
+    await makeGroup("cai", { exports: 2 }, "price-sensitive");
+    await post("/admin/experiments", owner, { proposal: "starter-step" });
+
+    const page = await (await get("/admin/experiments", owner)).text();
+    expect(page).toContain("2 groups that should see the new plan have no offer switched on");
+    expect(page).toContain("Too few groups to trust");
+  });
+
+  it("says that Rebound limits nobody when the explanation suggests limiting", async () => {
+    const id = await makeGroup("ana", { exports: 3 }, "zero willingness-to-pay", "throttle");
+    const page = await (await get(`/admin/groups/${id}`, owner)).text();
+    expect(page).toContain("Rebound doesn't limit or block anyone");
+  });
+
   it("runs a price test: proposes it, splits groups, measures payments and concludes", async () => {
     await makeGroup("ana", { exports: 3 }, "price-sensitive");
     await makeGroup("ben", { exports: 2 }, "price-sensitive");
