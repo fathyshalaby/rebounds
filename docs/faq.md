@@ -38,7 +38,7 @@ Yes. Add them on the **Team** page as members or admins. See [Teams and products
 
 ### How is this different from Rebound Cloud?
 
-The core finds and groups repeat sign-ups and lets you track what you did about them. Rebound Cloud adds AI explanations of why each group hasn't paid, offers shown inside your product, a plan builder, price tests, teams and more. The same snippet works on both. See the comparison in the [README](../README.md#core-or-cloud).
+Rebound Cloud runs the same features for you: hosting, updates, backups and the AI included, with support. The core is the same software on your own server, with your own AI key. See the comparison in the [README](../README.md#core-or-cloud).
 
 ### Is it production ready?
 

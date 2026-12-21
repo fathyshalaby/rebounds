@@ -112,11 +112,11 @@ Details, deletion requests and retention: [Privacy and data](docs/privacy.md).
 | More clues: network and browser setup, throwaway mail | ✓ | ✓ |
 | Deletion requests and automatic retention | ✓ | ✓ |
 | Team sign-ins with roles, and up to 20 more products | ✓ | ✓ |
+| AI explanation of why a group hasn't paid | with your own AI key | ✓ AI included |
+| Offers shown inside your product | ✓ | ✓ |
 | Record which features each group uses | ✓ | ✓ |
 | Track contacted, real shared use and converted | ✓ | ✓ |
 | Record which accounts start paying | ✓ | ✓ |
-| AI explanation of why a group hasn't paid | | ✓ |
-| Offers shown inside your product | | ✓ |
 | Plan builder and price tests | | ✓ |
 
 The snippet works with both: the same calls do the same things on either.
@@ -157,4 +157,4 @@ TEST_DATABASE_URL=postgres://postgres@localhost:5432/rebound_test npm test
 
 GNU Affero General Public License v3.0. See [LICENSE](LICENSE). You can run, change and sell services on Rebound; if you offer a changed version to others over a network, share your changes under the same license.
 
-Versions 0.1.0 and earlier were released under the MIT license.
+The browser snippet, [`public/rebound.js`](public/rebound.js), stays under the MIT license, so you can put it in your own pages without any conditions. Versions 0.1.0 and earlier were released under the MIT license.

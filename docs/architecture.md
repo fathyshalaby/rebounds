@@ -63,6 +63,29 @@ erDiagram
     text public_key
     text server_key_hash "SHA-256"
   }
+  groups ||--o| diagnoses : "explained by"
+  groups ||--o| offers : "shown"
+  groups ||--o{ offer_events : "counted"
+  diagnoses {
+    uuid group_id
+    text diagnosis
+    text offer_type
+    text offer_draft
+    text prompt_version
+  }
+  offers {
+    uuid group_id
+    text headline
+    numeric price
+    text checkout_url "https only when live"
+    bool live
+  }
+  offer_events {
+    uuid group_id
+    text kind "view or accept"
+    text device_hash
+    date day
+  }
   users {
     uuid id
     text name
@@ -100,6 +123,10 @@ The schema is in [`migrations/`](../migrations/).
 | [`src/clues.ts`](../src/clues.ts) | Network neighbourhood, browser setup, throwaway and work addresses. |
 | [`src/store.ts`](../src/store.ts) | All database reads and writes: grouping, merging, splitting, deletion and retention. |
 | [`src/admin.ts`](../src/admin.ts) | The admin screen, as server-rendered HTML. |
+| [`src/prompts.ts`](../src/prompts.ts) | The AI's instructions, the shape-only prompt, and the checks on drafts. |
+| [`src/ai.ts`](../src/ai.ts) | The call to an OpenAI-compatible endpoint, with one retry when a draft gives the person away. |
+| [`src/advice.ts`](../src/advice.ts) | Settings, explanations and offers in the database, and the rules for showing an offer. |
+| [`src/offers.ts`](../src/offers.ts) | Suggested offers for each recommendation, and the rules an offer's form must meet. |
 | [`src/team.ts`](../src/team.ts) | Sign-in, roles, teammates' passwords, products and their keys. |
 | [`src/db.ts`](../src/db.ts) | The database connection and the migration runner. |
 | [`public/rebound.js`](../public/rebound.js) | The browser snippet. No dependencies, no build step. |
