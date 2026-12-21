@@ -90,7 +90,7 @@ const STYLE = `
   .chip b { color: var(--money); font-weight:700; }
   .paid { color: var(--money); font-weight:700; }
   form label { display:block; font-size:13px; color:var(--muted); margin-bottom:4px; }
-  select, textarea { width:100%; font:inherit; color:inherit; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background: var(--paper); }
+  input:not([type="checkbox"]), select, textarea { width:100%; font:inherit; color:inherit; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background: var(--paper); }
   textarea { min-height: 72px; resize: vertical; margin-top:8px; }
   button { margin-top:8px; font:inherit; font-weight:700; background: var(--ink); color:#fff; border:0; border-radius:10px; padding:9px 14px; cursor:pointer; }
   button:hover { background: var(--navy-2); }
