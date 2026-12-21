@@ -36,6 +36,9 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     secret: keys.REBOUND_SECRET,
     trustProxy: true,
     retentionMonths: 13,
+    aiUrl: "http://127.0.0.1:9/v1",
+    aiKey: "",
+    aiModel: "test-model",
     ...overrides,
   };
 }

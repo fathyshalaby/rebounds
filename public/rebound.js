@@ -4,7 +4,6 @@
  *   Rebound.signup(accountId, email)  after someone creates an account
  *   Rebound.track("exports")          when someone uses a feature (a short name you choose)
  *   Rebound.offer()                   where you show an upgrade prompt; resolves to an offer or null
- *                                     (offers come with Rebound Cloud; self-hosted it resolves null)
  *   Rebound.accepted()                when they click the offer
  * Stores one random id in the browser's local storage. With a sign-up it also sends the time
  * zone, language and screen size, which Rebound fingerprints and wipes after 30 days.

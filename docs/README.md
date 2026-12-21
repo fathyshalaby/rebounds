@@ -20,6 +20,7 @@ Every page you need to run the open-source core, from the first sign-up to a ser
 | [Configuration](configuration.md) | Look up every setting, and rotate a key safely. |
 | [Upgrading](upgrading.md) | Move to a new version and write a database change. |
 | [Privacy and data](privacy.md) | Know exactly what is stored, and answer a deletion request. |
+| [Explanations and offers](ai-and-offers.md) | Learn why a group hasn't paid, and show it a plan that fits inside your product. |
 | [Teams and products](teams-and-products.md) | Give your team their own sign-in, and run several products from one install. |
 
 ## Reference
