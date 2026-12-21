@@ -1,7 +1,14 @@
 import { html, raw } from "hono/html";
 
 import { GROUP_STATUSES, type GroupStatus } from "./signals.js";
-import type { GroupRow } from "./store.js";
+import type { GroupRow, LinkReason } from "./store.js";
+
+const REASON_LABEL: Record<LinkReason, string> = {
+  "same browser": "Same browser",
+  "same mailbox": "Same mailbox",
+  "same network and setup": "Same network and browser setup",
+  "throwaway email": "Throwaway email",
+};
 
 export const STATUS_LABEL: Record<GroupStatus, string> = {
   open: "To do",
@@ -42,6 +49,16 @@ const STYLE = `
   :focus-visible { outline: 2px solid #2f6fb0; outline-offset: 2px; }
   .empty { background:#fff; border:1px dashed var(--line); border-radius:12px; padding:28px; margin-top:12px; color: var(--muted); }
   code { background:#fff; border:1px solid var(--line); border-radius:6px; padding:1px 5px; font-size: 13px; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  .members { list-style:none; padding:0; margin:8px 0 0; }
+  .members li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--line); font-size:14px; }
+  .members .why { color: var(--muted); font-size: 13px; }
+  .members form button { margin:0; background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:500; padding:5px 10px; font-size:13px; }
+  .forget { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-top:32px; }
+  .forget h2 { font-size:17px; margin:0 0 4px; }
+  .forget p { color: var(--muted); margin:0 0 10px; font-size:14px; }
+  .forget input { font:inherit; border:1px solid var(--line); border-radius:8px; padding:7px 9px; background: var(--paper); min-width: 260px; }
   @media (max-width: 760px) { .group { grid-template-columns: 1fr; } }
 `;
 
@@ -56,8 +73,9 @@ export function adminPage(props: {
   counts: { signups: number; grouped: number; groups: number };
   filter: GroupStatus | undefined;
   saved: boolean;
+  forgotten?: number | null;
 }) {
-  const { groups, counts, filter, saved } = props;
+  const { groups, counts, filter, saved, forgotten = null } = props;
   const tabs: Array<[GroupStatus | undefined, string]> = [
     [undefined, "All"],
     ...GROUP_STATUSES.map((s): [GroupStatus, string] => [s, STATUS_LABEL[s]]),
@@ -88,6 +106,9 @@ export function adminPage(props: {
       </header>
 
       ${saved ? html`<p class="saved" role="status">Saved.</p>` : ""}
+      ${forgotten !== null
+        ? html`<p class="saved" role="status">${forgotten > 0 ? "Deleted everything kept about that account." : "No sign-up has that account id. Nothing was deleted."}</p>`
+        : ""}
 
       <section class="stats" aria-label="Totals">
         <div class="stat"><b>${counts.groups}</b><span>groups found</span></div>
@@ -115,6 +136,19 @@ export function adminPage(props: {
                       ${topFeatures(g.featureUsage).map(([name, count]) => html`<span class="chip">${name} <b>${count}</b></span>`)}
                     </div>`
                   : ""}
+                <details>
+                  <summary>Why these accounts are grouped (${Math.round(g.confidence * 100)}% sure)</summary>
+                  <ul class="members">
+                    ${g.members.map(
+                      (m) => html`<li>
+                        <span>${m.emailMasked === "hidden" ? "No email" : m.emailMasked}${m.paid ? html` · <span class="paid">pays</span>` : ""}<br /><span class="why">${m.reasons.map((r) => REASON_LABEL[r]).join(", ") || "Linked through the others"}</span></span>
+                        <form method="post" action="/admin/signups/${m.signupId}/apart">
+                          <button type="submit" title="Remove this account from the group and never group it again">Not the same person</button>
+                        </form>
+                      </li>`,
+                    )}
+                  </ul>
+                </details>
               </div>
               <form method="post" action="/admin/groups/${g.id}">
                 <label for="s-${g.id}">Status</label>
@@ -129,6 +163,15 @@ export function adminPage(props: {
               </form>
             </article>`,
           )}
+
+      <section class="forget" aria-labelledby="forget-title">
+        <h2 id="forget-title">Delete someone's data</h2>
+        <p>For a deletion request: enter the account id from your product. Everything Rebound keeps about that account is deleted, and its group is rebuilt without it.</p>
+        <form method="post" action="/admin/forget">
+          <input name="account_id" aria-label="Account id" required maxlength="200" placeholder="Account id, e.g. user_123" />
+          <button type="submit">Delete</button>
+        </form>
+      </section>
     </main>
   </body>
 </html>`;

@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0e7c5a" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-0e7c5a" alt="AGPL-3.0 license"></a>
   <img src="https://img.shields.io/badge/node-%E2%89%A522.9-102a43" alt="Node.js 22.9 or newer">
   <img src="https://img.shields.io/badge/postgres-%E2%89%A513-102a43" alt="PostgreSQL 13 or newer">
   <a href="docs/README.md"><img src="https://img.shields.io/badge/docs-the%20playbook-f28a2e" alt="Documentation"></a>
@@ -26,7 +26,7 @@ Some people make account after account so they can keep using your product for f
 
 In basketball, a rebound is the second chance after a missed shot. A free sign-up that never pays is a miss. Rebound is how you get the ball back.
 
-This repository is the **open-source core**. You run it on your own server, your data stays there, and it's free under the MIT license.
+This repository is the **open-source core**. You run it on your own server, your data stays there, and it's free under the GNU AGPL v3.
 
 <p align="center">
   <img src="assets/demo.gif" alt="A new free trial on a demo product is linked to four earlier accounts from the same mailbox, then marked as contacted on the Rebound admin screen." width="880">
@@ -94,9 +94,10 @@ More in [How grouping works](docs/how-grouping-works.md) and [Architecture](docs
 ## Privacy by design
 
 - **Email addresses are never stored.** Only a salted fingerprint of the mailbox and a masked form like `m•••@gmail.com`.
-- **No IP addresses**, names or page content are collected.
+- **No IP addresses stored.** The network neighbourhood and browser setup are fingerprinted, used only together, and wiped after 30 days. Names and page content are never collected.
 - **Nothing leaves your server.**
 - **Replies never tell.** The person signing up can't learn from Rebound's answers whether they were linked.
+- **Deletion in one call.** Delete someone's data from the admin screen or `POST /api/public/forget`; old sign-ups are deleted automatically after 13 months.
 
 Details, deletion requests and retention: [Privacy and data](docs/privacy.md).
 
@@ -108,10 +109,11 @@ Details, deletion requests and retention: [Privacy and data](docs/privacy.md).
 |---|:---:|:---:|
 | Collect sign-ups from your product | ✓ | ✓ |
 | Group accounts that share a browser or mailbox | ✓ | ✓ |
+| More clues: network and browser setup, throwaway mail | ✓ | ✓ |
+| Deletion requests and automatic retention | ✓ | ✓ |
 | Record which features each group uses | ✓ | ✓ |
 | Track contacted, real shared use and converted | ✓ | ✓ |
 | Record which accounts start paying | ✓ | ✓ |
-| More clues: network and browser setup | | ✓ |
 | AI explanation of why a group hasn't paid | | ✓ |
 | Offers shown inside your product | | ✓ |
 | Plan builder and price tests | | ✓ |
@@ -153,4 +155,6 @@ TEST_DATABASE_URL=postgres://postgres@localhost:5432/rebound_test npm test
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+GNU Affero General Public License v3.0. See [LICENSE](LICENSE). You can run, change and sell services on Rebound; if you offer a changed version to others over a network, share your changes under the same license.
+
+Versions 0.1.0 and earlier were released under the MIT license.

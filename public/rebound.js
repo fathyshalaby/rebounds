@@ -6,7 +6,8 @@
  *   Rebound.offer()                   where you show an upgrade prompt; resolves to an offer or null
  *                                     (offers come with Rebound Cloud; self-hosted it resolves null)
  *   Rebound.accepted()                when they click the offer
- * Stores one random id in the browser's local storage. Collects nothing else.
+ * Stores one random id in the browser's local storage. With a sign-up it also sends the time
+ * zone, language and screen size, which Rebound fingerprints and wipes after 30 days.
  * Every call fails quietly: Rebound never breaks your page.
  */
 (function () {
@@ -48,10 +49,23 @@
       });
   }
 
+  // Coarse settings many browsers share; they only count next to the network neighbourhood.
+  function setup() {
+    var out = {};
+    try {
+      out.tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch (e) {}
+    try {
+      out.lang = navigator.language;
+      out.screen = screen.width + "x" + screen.height;
+    } catch (e) {}
+    return out;
+  }
+
   window.Rebound = {
     deviceId: deviceId,
     signup: function (accountId, email) {
-      var body = { key: key, account_id: String(accountId), device: deviceId() };
+      var body = { key: key, account_id: String(accountId), device: deviceId(), setup: setup() };
       if (email) body.email = String(email);
       return post("/signup", body);
     },
