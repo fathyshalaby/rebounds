@@ -39,6 +39,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     aiUrl: "http://127.0.0.1:9/v1",
     aiKey: "",
     aiModel: "test-model",
+    stripeKey: "",
     ...overrides,
   };
 }

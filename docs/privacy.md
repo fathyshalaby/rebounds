@@ -24,6 +24,8 @@ For each group, the `groups` table holds a label, a status, your note and the fe
 
 For your own team, the `users` table holds each teammate's name, role and a scrypt hash of their password. The `products` table holds each product's name, its public key and a SHA-256 fingerprint of its server key.
 
+For the plan builder and price tests, `created_plans`, `experiments` and `experiment_groups` hold your plans, your tests and which group is in which test. None of them names a person. See [Plans and price tests](plans-and-price-tests.md#what-is-stored).
+
 The retention period is 13 months since the account was last seen, unless you set `REBOUND_RETENTION_MONTHS`.
 
 ## What is not stored
@@ -36,6 +38,8 @@ The retention period is 13 months since the account was last seen, unless you se
 ## What the AI is sent
 
 Only when you press **Explain**, and only if you set `REBOUND_AI_KEY`: the group's shape (counts, dates, how its accounts are linked, which features they use), your prices and your product description. Never emails, masked or not, account ids, browser ids or fingerprints. See [Explanations and offers](ai-and-offers.md#what-the-ai-is-sent). Your AI provider's own terms apply to what it receives.
+
+**Polish with AI** on the Plans page sends feature names, how many groups use each one and how often, your price and the candidate plans. Nothing about any one person. See [Plans and price tests](plans-and-price-tests.md#polish-with-ai).
 
 ## Offers
 

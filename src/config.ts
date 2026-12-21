@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { stripeKeyMode } from "./plans.js";
+
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -11,6 +13,11 @@ const schema = z.object({
   REBOUND_AI_URL: z.string().trim().url("REBOUND_AI_URL must be a web address, such as https://api.openai.com/v1.").default("https://api.openai.com/v1"),
   REBOUND_AI_KEY: z.string().trim().default(""),
   REBOUND_AI_MODEL: z.string().trim().min(1).default("gpt-4o-mini"),
+  REBOUND_STRIPE_KEY: z
+    .string()
+    .trim()
+    .default("")
+    .refine((k) => k === "" || stripeKeyMode(k) !== null, "REBOUND_STRIPE_KEY must be a Stripe secret key (sk_...) or restricted key (rk_...)."),
   REBOUND_RETENTION_MONTHS: z.coerce.number().int().min(1, "REBOUND_RETENTION_MONTHS must be 1 to 120.").max(120, "REBOUND_RETENTION_MONTHS must be 1 to 120.").default(13),
 });
 
@@ -29,6 +36,8 @@ export type Config = {
   aiUrl: string;
   aiKey: string;
   aiModel: string;
+  /** Your own Stripe secret or restricted key, for creating plans. Empty: the button explains how to connect. */
+  stripeKey: string;
 };
 
 /** Reads settings from the environment and says plainly which one is missing or too short. */
@@ -59,5 +68,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     aiUrl: c.REBOUND_AI_URL,
     aiKey: c.REBOUND_AI_KEY,
     aiModel: c.REBOUND_AI_MODEL,
+    stripeKey: c.REBOUND_STRIPE_KEY,
   };
 }
