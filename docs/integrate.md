@@ -100,7 +100,7 @@ Every snippet call catches its own errors and resolves to `null` if Rebound is s
 
 ## Offer calls
 
-The snippet also has `Rebound.offer()` and `Rebound.accepted()`. They are for showing an upgrade offer inside your product, which comes with Rebound Cloud. On the open-source core, `offer()` always resolves to `null`, so you can leave them in place and the same code works on both.
+`Rebound.offer()` resolves to the offer you switched on for this browser's group, or `null`. Call `Rebound.accepted()` when they click it. See [Explanations and offers](ai-and-offers.md#offers-inside-your-product).
 
 ## Content Security Policy
 

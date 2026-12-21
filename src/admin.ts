@@ -2,6 +2,8 @@ import { html, raw } from "hono/html";
 
 import { GROUP_STATUSES, type GroupStatus } from "./signals.js";
 import type { GroupRow, LinkReason } from "./store.js";
+import type { Diagnosis, SavedOffer, Settings } from "./advice.js";
+import { OFFER_PERIODS, type InAppOffer } from "./offers.js";
 import { allowed, type Product, type SignedIn, type TeamMember } from "./team.js";
 import { TOKENS } from "./theme.js";
 
@@ -112,9 +114,9 @@ const STYLE = `
   .panel { margin-top: 16px; }
   .forget h2, .panel h2 { font-size:17px; margin:0 0 4px; letter-spacing: -0.02em; }
   .forget p, .panel p { color: var(--muted); margin:0 0 10px; font-size:14px; }
-  .forget form, .panel form { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-  .forget input, .panel input, .panel select, .forget select { font:inherit; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background: var(--paper); width:auto; min-width: 180px; }
-  .forget button, .panel button { margin-top: 0; }
+  .forget form, .panel form.inline { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .forget input, .panel form.inline input, .panel form.inline select, .forget select { font:inherit; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background: var(--paper); width:auto; min-width: 180px; }
+  .forget button, .panel form.inline button { margin-top: 0; }
   table { width:100%; border-collapse: collapse; font-size:14px; }
   th, td { text-align:left; padding:10px 8px; border-top:1px solid var(--line); vertical-align: middle; }
   th { color: var(--muted); font-weight:650; font-size:13px; border-top:0; }
@@ -123,10 +125,20 @@ const STYLE = `
   .once { background: var(--money-soft); border:1px solid var(--money); border-radius: var(--radius); padding:16px 18px; margin-top:16px; }
   .once code { display:inline-block; margin-top:4px; font-size:14px; word-break: break-all; }
   .once p { margin: 0 0 8px; }
+  .open { display:inline-block; margin-top:10px; font-size:14px; color: var(--ink); font-weight:700; }
+  .live { color: var(--money); font-weight:700; }
+  .error { background:#fdecea; color:#8a1c12; border-radius:12px; padding:10px 14px; margin-top:16px; }
+  .hint { background: var(--card); border:1px dashed var(--line); border-radius: var(--radius); padding:14px 18px; color: var(--muted); font-size:14px; }
+  .draft { white-space: pre-wrap; background: var(--paper); border:1px solid var(--line); border-radius:12px; padding:12px; font-size:14px; }
+  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+  .field { margin-top:10px; }
+  .field input, .field textarea, .field select { width:100%; }
+  .check { display:flex; gap:8px; align-items:center; margin-top:12px; color: var(--ink); font-size:14px; }
+  .check input { width:auto; }
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @keyframes ready { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
   @media (max-width: 760px) {
-    .group, .stats { grid-template-columns: 1fr; }
+    .group, .stats, .grid2 { grid-template-columns: 1fr; }
     .members li { align-items: flex-start; flex-direction: column; }
     table, thead, tbody, th, td, tr { display: block; }
     th { display: none; }
@@ -136,9 +148,11 @@ const STYLE = `
 `;
 
 /** The bar at the top of every admin page: who is signed in and, for owners and admins, the other pages. */
-function layout(who: SignedIn, current: "groups" | "team" | "products", title: string, body: unknown) {
+function layout(who: SignedIn, current: "groups" | "team" | "products" | "settings", title: string, body: unknown) {
   const links: Array<[typeof current, string, string]> = [["groups", "/admin", "Groups"]];
-  if (allowed(who, "admin")) links.push(["team", "/admin/team", "Team"], ["products", "/admin/products", "Products"]);
+  if (allowed(who, "admin")) {
+    links.push(["team", "/admin/team", "Team"], ["products", "/admin/products", "Products"], ["settings", "/admin/settings", "Settings"]);
+  }
   return html`<!doctype html>
 <html lang="en">
   <head>
@@ -182,10 +196,12 @@ export function adminPage(props: {
   /** "main", a product id, or undefined for every product. */
   product?: string | undefined;
   products?: Product[];
+  /** Groups whose offer is live. */
+  live?: Set<string>;
   saved: boolean;
   forgotten?: number | null;
 }) {
-  const { who, groups, counts, filter, saved, forgotten = null, product, products = [] } = props;
+  const { who, groups, counts, filter, saved, forgotten = null, product, products = [], live = new Set<string>() } = props;
   const tabs: Array<[GroupStatus | undefined, string]> = [
     [undefined, "All"],
     ...GROUP_STATUSES.map((s): [GroupStatus, string] => [s, STATUS_LABEL[s]]),
@@ -250,6 +266,7 @@ export function adminPage(props: {
                 <p class="meta">
                   ${products.length > 0 ? html`${productName(g.productId)} · ` : ""}${g.label} · first seen ${day.format(g.firstSeen)} · last seen ${day.format(g.lastSeen)}
                   ${g.paidAccounts > 0 ? html` · <span class="paid">${g.paidAccounts} paying</span>` : ""}
+                  ${live.has(g.id) ? html` · <span class="live">offer live</span>` : ""}
                 </p>
                 ${g.emails.length > 0 ? html`<ul class="emails">${g.emails.map((e) => html`<li>${e}</li>`)}</ul>` : ""}
                 ${Object.keys(g.featureUsage).length > 0
@@ -270,6 +287,7 @@ export function adminPage(props: {
                     )}
                   </ul>
                 </details>
+                <a class="open" href="/admin/groups/${g.id}">Explain and make an offer</a>
               </div>
               <form method="post" action="/admin/groups/${g.id}">
                 <label for="s-${g.id}">Status</label>
@@ -335,7 +353,7 @@ export function teamPage(props: {
       <section class="panel" aria-labelledby="add-title">
         <h2 id="add-title">Add someone</h2>
         <p>Rebound makes a password for them. ${owner ? "" : "Only the owner can add admins."}</p>
-        <form method="post" action="/admin/team">
+        <form class="inline" method="post" action="/admin/team">
           <input name="name" aria-label="Name" required maxlength="40" pattern="[a-zA-Z0-9][\\-a-zA-Z0-9._]{1,39}" placeholder="Name, e.g. sam" />
           <select name="role" aria-label="Role">
             <option value="member">Member</option>
@@ -405,7 +423,7 @@ export function productsPage(props: {
         : ""}
       <section class="panel" aria-labelledby="add-title">
         <h2 id="add-title">Add a product</h2>
-        <form method="post" action="/admin/products">
+        <form class="inline" method="post" action="/admin/products">
           <input name="name" aria-label="Product name" required maxlength="80" placeholder="Product name" />
           <button type="submit">Add</button>
         </form>
@@ -431,6 +449,176 @@ export function productsPage(props: {
             )}
           </tbody>
         </table>
+      </section>`,
+  );
+}
+
+const CATEGORY_LABEL: Record<string, string> = {
+  "price-sensitive": "Price-sensitive",
+  "wrong plan shape": "No plan fits how they work",
+  "single-feature user": "Uses one feature",
+  "zero willingness-to-pay": "Unlikely to pay",
+  "legitimate shared use": "Real shared use",
+};
+
+const PERIOD_LABEL = { monthly: "a month", annual: "a year", "one-off": "once" } as const;
+
+/** One group: who is in it and why, the AI's explanation, and the offer shown inside your product. */
+export function groupPage(props: {
+  who: SignedIn;
+  group: GroupRow;
+  productName: string | null;
+  diagnosis: Diagnosis | null;
+  offer: SavedOffer | null;
+  suggested: InAppOffer | null;
+  counts: { views: number; accepts: number };
+  aiReady: boolean;
+  blocked: string | null;
+  error?: string | null;
+  saved?: boolean;
+  explained?: boolean;
+  currency: string;
+}) {
+  const { who, group: g, diagnosis: d, offer, suggested, counts, aiReady, blocked, error = null, currency } = props;
+  const form = offer ?? (suggested ? { ...suggested, checkoutUrl: "", live: false } : null);
+  const manage = allowed(who, "admin");
+  return layout(
+    who,
+    "groups",
+    `${g.accounts} free accounts`,
+    html`
+      <p><a href="/admin#g-${g.id}">← All groups</a></p>
+      <h1>${g.accounts} free accounts</h1>
+      <p class="lede">
+        ${props.productName ? html`${props.productName} · ` : ""}${g.label} · first seen ${day.format(g.firstSeen)} · last seen ${day.format(g.lastSeen)} ·
+        ${STATUS_LABEL[g.status]} · ${Math.round(g.confidence * 100)}% sure
+      </p>
+      ${props.saved ? html`<p class="saved" role="status">Saved.</p>` : ""}
+      ${props.explained ? html`<p class="saved" role="status">Explained.</p>` : ""}
+      ${error ? html`<p class="error" role="alert">${error}</p>` : ""}
+
+      <section class="panel" aria-labelledby="who-title">
+        <h2 id="who-title">Who is in this group</h2>
+        <ul class="members">
+          ${g.members.map(
+            (m) => html`<li>
+              <span>${m.emailMasked === "hidden" ? "No email" : m.emailMasked}${m.paid ? html` · <span class="paid">pays</span>` : ""}<br /><span class="why">${m.reasons.map((r) => REASON_LABEL[r]).join(", ") || "Linked through the others"}</span></span>
+              <form method="post" action="/admin/signups/${m.signupId}/apart">
+                <button type="submit" class="quiet">Not the same person</button>
+              </form>
+            </li>`,
+          )}
+        </ul>
+        ${Object.keys(g.featureUsage).length > 0
+          ? html`<div class="chips" aria-label="Features used">
+              ${topFeatures(g.featureUsage).map(([name, count]) => html`<span class="chip">${name} <b>${count}</b></span>`)}
+            </div>`
+          : ""}
+      </section>
+
+      <section class="panel" aria-labelledby="why-title">
+        <h2 id="why-title">Why they haven't paid</h2>
+        ${d
+          ? html`<p style="color:var(--ink);font-size:15px">${d.diagnosis}</p>
+              <p><b>${CATEGORY_LABEL[d.category] ?? d.category}</b> · Recommended: <b>${d.offer_type}</b></p>
+              <p>${d.confidence_note}</p>
+              <h3 style="font-size:15px;margin:14px 0 6px">${d.offer_type === "do nothing" ? "Why no message" : "A message you could send"}</h3>
+              <div class="draft">${d.offer_draft}</div>
+              <p style="margin-top:8px;font-size:13px">Explained ${day.format(d.createdAt)}.</p>`
+          : html`<p>Not explained yet. Rebound sends the AI the group's shape (how many accounts, how they're linked, which features they use), your prices and your product description. Never emails, account ids or browser ids.</p>`}
+        ${aiReady
+          ? html`<form method="post" action="/admin/groups/${g.id}/explain"><button type="submit">${d ? "Explain again" : "Explain this group"}</button></form>`
+          : html`<p class="hint">Explanations need an AI key. Set <code>REBOUND_AI_KEY</code> (and, for a provider other than OpenAI, <code>REBOUND_AI_URL</code> and <code>REBOUND_AI_MODEL</code>) in your settings and restart Rebound.</p>`}
+      </section>
+
+      <section class="panel" aria-labelledby="offer-title">
+        <h2 id="offer-title">Offer inside your product</h2>
+        <p>Shown where your product calls <code>Rebound.offer()</code>, only to this group's browsers. It never says why it's shown.
+          ${offer ? html` Seen by ${counts.views} ${counts.views === 1 ? "view" : "views"}, ${counts.accepts} accepted.` : ""}
+          ${offer?.live ? html` <span class="live">Live now.</span>` : ""}</p>
+        ${blocked ? html`<p class="hint">${blocked}</p>` : ""}
+        ${!manage
+          ? html`<p class="hint">Only the owner or an admin can change offers.</p>`
+          : !form && !blocked
+            ? html`<p class="hint">Explain the group first for a suggested offer, or write one below.</p>`
+            : ""}
+        ${manage && !(blocked && !offer)
+          ? html`<form method="post" action="/admin/groups/${g.id}/offer">
+              <div class="field"><label for="o-headline">Headline</label><input id="o-headline" name="headline" required maxlength="120" value="${form?.headline ?? ""}" /></div>
+              <div class="field"><label for="o-body">Message</label><textarea id="o-body" name="body" required maxlength="600">${form?.body ?? ""}</textarea></div>
+              <div class="grid2">
+                <div class="field"><label for="o-price">Price (${currency})</label><input id="o-price" name="price" type="number" min="0" step="0.01" required value="${form ? String(form.price) : ""}" /></div>
+                <div class="field"><label for="o-period">Paid</label>
+                  <select id="o-period" name="period">
+                    ${OFFER_PERIODS.map((p) => html`<option value="${p}" ${form?.period === p ? html`selected` : ""}>${PERIOD_LABEL[p]}</option>`)}
+                  </select>
+                </div>
+              </div>
+              <div class="grid2">
+                <div class="field"><label for="o-cta">Button</label><input id="o-cta" name="cta" required maxlength="40" value="${form?.cta ?? ""}" /></div>
+                <div class="field"><label for="o-url">Checkout link (https://)</label><input id="o-url" name="checkout_url" type="url" maxlength="2000" value="${form?.checkoutUrl ?? ""}" placeholder="https://" /></div>
+              </div>
+              <label class="check"><input type="checkbox" name="live" ${form?.live ? html`checked` : ""} ${blocked ? html`disabled` : ""} /> Show this offer now</label>
+              <button type="submit">Save offer</button>
+            </form>`
+          : ""}
+      </section>
+
+      <section class="panel" aria-labelledby="status-title">
+        <h2 id="status-title">Status</h2>
+        <form method="post" action="/admin/groups/${g.id}">
+          <select name="status" aria-label="Status" style="width:auto">
+            ${GROUP_STATUSES.map((s) => html`<option value="${s}" ${s === g.status ? html`selected` : ""}>${STATUS_LABEL[s]}</option>`)}
+          </select>
+          <textarea name="note" aria-label="Note" maxlength="1000" placeholder="Note (optional)">${g.note}</textarea>
+          <input type="hidden" name="return" value="group" />
+          <button type="submit">Save</button>
+        </form>
+      </section>`,
+  );
+}
+
+export function settingsPage(props: { who: SignedIn; settings: Settings; saved?: boolean; ai: { ready: boolean; host: string; model: string } }) {
+  const { who, settings: s, saved = false, ai } = props;
+  const field = (name: string, label: string, value: string, extra = "") =>
+    html`<div class="field"><label for="f-${name}">${label}</label><input id="f-${name}" name="${name}" value="${value}" ${raw(extra)} /></div>`;
+  return layout(
+    who,
+    "settings",
+    "Settings",
+    html`
+      <h1>Settings</h1>
+      <p class="lede">Your prices and how you describe your product. Explanations and suggested offers use them.</p>
+      ${saved ? html`<p class="saved" role="status">Saved.</p>` : ""}
+      <form method="post" action="/admin/settings">
+        <section class="panel" aria-labelledby="prices-title">
+          <h2 id="prices-title">Prices</h2>
+          <div class="grid2">
+            ${field("price_monthly", "Standard plan, per month", String(s.priceMonthly), 'type="number" min="0" step="0.01" required')}
+            ${field("price_annual", "Standard plan, per year", String(s.priceAnnual), 'type="number" min="0" step="0.01" required')}
+          </div>
+          <div class="grid2">
+            ${field("cost_per_free_user", "What a free user costs you each month", String(s.costPerFreeUser), 'type="number" min="0" step="0.01" required')}
+            ${field("currency", "Currency", s.currency, 'required maxlength="3" pattern="[A-Za-z]{3}"')}
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="product-title">
+          <h2 id="product-title">Your product</h2>
+          <p>Sent to the AI so explanations and drafts fit your product. Leave out anything private.</p>
+          <div class="grid2">
+            ${field("company", "Company", s.company, 'maxlength="120"')}
+            ${field("product_name", "Product name", s.productName, 'maxlength="120"')}
+          </div>
+          <div class="field"><label for="f-product_summary">What it does, in one sentence</label><textarea id="f-product_summary" name="product_summary" maxlength="300">${s.productSummary}</textarea></div>
+          ${field("sender_name", "Sign drafted messages as", s.senderName, 'maxlength="120" placeholder="Anna from Acme"')}
+        </section>
+        <button type="submit">Save settings</button>
+      </form>
+      <section class="panel" aria-labelledby="ai-title">
+        <h2 id="ai-title">AI</h2>
+        ${ai.ready
+          ? html`<p>Explanations use <code>${ai.model}</code> at <code>${ai.host}</code>.</p>`
+          : html`<p>Explanations are off. Set <code>REBOUND_AI_KEY</code> in your settings and restart Rebound to turn them on.</p>`}
       </section>`,
   );
 }

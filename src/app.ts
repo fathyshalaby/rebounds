@@ -8,7 +8,26 @@ import { secureHeaders } from "hono/secure-headers";
 
 import { getConnInfo } from "@hono/node-server/conninfo";
 
-import { adminPage, productsPage, teamPage } from "./admin.js";
+import { adminPage, groupPage, productsPage, settingsPage, teamPage } from "./admin.js";
+import {
+  getDiagnosis,
+  getOffer,
+  getSettings,
+  groupShape,
+  liveOfferGroups,
+  offerBlocked,
+  offerCounts,
+  offerForBrowser,
+  pricingOf,
+  productContextOf,
+  recordAccept,
+  saveDiagnosis,
+  saveOffer,
+  saveSettings,
+  settingsSchema,
+} from "./advice.js";
+import { AiError, diagnoseGroup } from "./ai.js";
+import { inAppOfferSchema, suggestInAppOffer } from "./offers.js";
 import { browserSetup, clientIp, isThrowawayEmail, isWorkEmail, networkOf } from "./clues.js";
 import type { Config } from "./config.js";
 import type { Sql } from "./db.js";
@@ -185,9 +204,36 @@ export function createApp(sql: Sql, config: Config) {
     }
   });
 
-  // Offers are part of Rebound Cloud. These keep the same snippet working on both.
-  pub.get("/offer", (c) => c.json({ offer: null }));
-  pub.post("/offer-accepted", (c) => c.json({ ok: true }));
+  // The offer for this browser's group, if one is live. The answer holds the offer's copy and
+  // nothing about the group, and is {"offer": null} for anyone else, known or not.
+  pub.get("/offer", async (c) => {
+    c.header("Cache-Control", "no-store");
+    const key = c.req.query("key") ?? "";
+    const device = c.req.query("device") ?? "";
+    if (!key || !device || key.length > 200 || device.length > 128) return c.json({ offer: null });
+    try {
+      const product = await resolvePublicKey(sql, config, key);
+      if (!product) return c.json({ offer: null });
+      return c.json({ offer: await offerForBrowser(sql, product.productId, fingerprint(config.secret, "device", device)) });
+    } catch (error) {
+      console.error("[offer]", error instanceof Error ? error.message : error);
+      return c.json({ offer: null });
+    }
+  });
+  pub.post("/offer-accepted", async (c) => {
+    const parsed = (await body(c)) as { key?: unknown; device?: unknown } | null;
+    const key = typeof parsed?.key === "string" ? parsed.key : "";
+    const device = typeof parsed?.device === "string" ? parsed.device : "";
+    if (key && device && key.length <= 200 && device.length <= 128) {
+      try {
+        const product = await resolvePublicKey(sql, config, key);
+        if (product) await recordAccept(sql, product.productId, fingerprint(config.secret, "device", device));
+      } catch (error) {
+        console.error("[offer-accepted]", error instanceof Error ? error.message : error);
+      }
+    }
+    return c.json({ ok: true });
+  });
 
   // Called from your own server with the private server key.
   pub.post("/paid", async (c) => {
@@ -279,7 +325,11 @@ export function createApp(sql: Sql, config: Config) {
     const products = await listProducts(sql);
     const product = productChoice(c.req.query("product"), products);
     const productId = productIdOf(product);
-    const [groups, counts] = await Promise.all([listGroups(sql, { status: filter, productId }), totals(sql, productId)]);
+    const [groups, counts, live] = await Promise.all([
+      listGroups(sql, { status: filter, productId }),
+      totals(sql, productId),
+      liveOfferGroups(sql),
+    ]);
     const forgotten = c.req.query("forgotten");
     return c.html(
       adminPage({
@@ -289,6 +339,7 @@ export function createApp(sql: Sql, config: Config) {
         filter,
         product,
         products,
+        live,
         saved: c.req.query("saved") === "1",
         forgotten: forgotten === undefined ? null : Number(forgotten) || 0,
       }),
@@ -305,11 +356,96 @@ export function createApp(sql: Sql, config: Config) {
     if (!UUID.test(id) || !parsed.success) return c.text("That change isn't valid.", 400);
     const found = await updateGroup(sql, id, parsed.data.status, parsed.data.note);
     if (!found) return c.text("That group no longer exists. It may have been merged into another.", 404);
+    if (form.return === "group") return c.redirect(`/admin/groups/${id}?saved=1`, 303);
     const back = new URLSearchParams({ saved: "1" });
     if (typeof form.back === "string" && GROUP_STATUSES.includes(form.back as GroupStatus)) back.set("status", form.back);
     if (typeof form.product === "string" && (form.product === "main" || UUID.test(form.product))) back.set("product", form.product);
     return c.redirect(`/admin?${back.toString()}#g-${id}`, 303);
   });
+  // One group: its explanation and its offer.
+  const aiReady = config.aiKey !== "";
+  const showGroup = async (c: Context<AdminEnv>, id: string, error: string | null = null, status: 200 | 400 | 502 = 200) => {
+    const [group] = UUID.test(id) ? await listGroups(sql, { id }) : [];
+    if (!group) return c.text("That group no longer exists. It may have been merged into another.", 404);
+    const [diagnosis, offer, counts, settings, blocked, products] = await Promise.all([
+      getDiagnosis(sql, id),
+      getOffer(sql, id),
+      offerCounts(sql, id),
+      getSettings(sql),
+      offerBlocked(sql, id),
+      listProducts(sql),
+    ]);
+    const suggested = diagnosis ? suggestInAppOffer(diagnosis.offer_type, { monthly: settings.priceMonthly, annual: settings.priceAnnual }) : null;
+    return c.html(
+      groupPage({
+        who: c.get("who"),
+        group,
+        productName: products.length > 0 ? (group.productId === null ? "Main product" : (products.find((p) => p.id === group.productId)?.name ?? null)) : null,
+        diagnosis,
+        offer,
+        suggested,
+        counts,
+        aiReady,
+        blocked,
+        error,
+        saved: c.req.query("saved") === "1",
+        explained: c.req.query("explained") === "1",
+        currency: settings.currency,
+      }),
+      status,
+    );
+  };
+
+  admin.get("/groups/:id", (c) => showGroup(c, c.req.param("id")));
+
+  admin.post("/groups/:id/explain", async (c) => {
+    const id = c.req.param("id");
+    if (!aiReady) {
+      return showGroup(c, id, "Explanations need an AI key: set REBOUND_AI_KEY in your settings and restart Rebound.", 400);
+    }
+    const [group] = UUID.test(id) ? await listGroups(sql, { id }) : [];
+    if (!group) return c.text("That group no longer exists. It may have been merged into another.", 404);
+    const settings = await getSettings(sql);
+    const product = group.productId ? ((await listProducts(sql)).find((p) => p.id === group.productId) ?? null) : null;
+    try {
+      const result = await diagnoseGroup(
+        { url: config.aiUrl, key: config.aiKey, model: config.aiModel },
+        groupShape(group),
+        pricingOf(settings),
+        productContextOf(settings, product),
+      );
+      await saveDiagnosis(sql, id, result);
+    } catch (error) {
+      if (error instanceof AiError) return showGroup(c, id, error.message, 502);
+      console.error("[explain]", error instanceof Error ? error.message : error);
+      return showGroup(c, id, "Something went wrong while explaining this group. Try again.", 502);
+    }
+    return c.redirect(`/admin/groups/${id}?explained=1`, 303);
+  });
+
+  admin.post("/groups/:id/offer", async (c) => {
+    if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.text("That group isn't valid.", 400);
+    const form = await c.req.parseBody();
+    const text = (v: unknown) => (typeof v === "string" ? v : "");
+    const parsed = inAppOfferSchema.safeParse({
+      group_id: id,
+      headline: text(form.headline),
+      body: text(form.body),
+      price: Number(text(form.price) || "NaN"),
+      period: form.period,
+      cta: text(form.cta),
+      checkout_url: text(form.checkout_url),
+      live: form.live === "on",
+    });
+    if (!parsed.success) return c.text(parsed.error.issues[0]?.message ?? "That offer isn't valid.", 400);
+    const o = parsed.data;
+    const problem = await saveOffer(sql, id, { ...o, checkoutUrl: o.checkout_url });
+    if (problem) return c.text(problem, 400);
+    return c.redirect(`/admin/groups/${id}?saved=1`, 303);
+  });
+
   admin.post("/signups/:id/apart", async (c) => {
     const id = c.req.param("id");
     if (!UUID.test(id)) return c.text("That account isn't valid.", 400);
@@ -420,6 +556,26 @@ export function createApp(sql: Sql, config: Config) {
     await deleteProduct(sql, id);
     return c.redirect("/admin/products?saved=1", 303);
   });
+  // Prices and product description, for explanations and suggested offers.
+  admin.get("/settings", async (c) => {
+    if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
+    return c.html(
+      settingsPage({
+        who: c.get("who"),
+        settings: await getSettings(sql),
+        saved: c.req.query("saved") === "1",
+        ai: { ready: aiReady, host: new URL(config.aiUrl).host, model: config.aiModel },
+      }),
+    );
+  });
+  admin.post("/settings", async (c) => {
+    if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
+    const parsed = settingsSchema.safeParse(await c.req.parseBody());
+    if (!parsed.success) return c.text("Prices must be numbers of 0 or more, and the currency a three-letter code such as EUR.", 400);
+    await saveSettings(sql, parsed.data);
+    return c.redirect("/admin/settings?saved=1", 303);
+  });
+
   app.route("/admin", admin);
 
   return app;

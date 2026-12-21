@@ -8,6 +8,9 @@ const schema = z.object({
   REBOUND_ADMIN_PASSWORD: z.string().min(12, "REBOUND_ADMIN_PASSWORD must be at least 12 characters."),
   REBOUND_SECRET: z.string().min(32, "REBOUND_SECRET must be at least 32 characters."),
   REBOUND_TRUST_PROXY: z.enum(["true", "false", "1", "0", ""]).default("false"),
+  REBOUND_AI_URL: z.string().trim().url("REBOUND_AI_URL must be a web address, such as https://api.openai.com/v1.").default("https://api.openai.com/v1"),
+  REBOUND_AI_KEY: z.string().trim().default(""),
+  REBOUND_AI_MODEL: z.string().trim().min(1).default("gpt-4o-mini"),
   REBOUND_RETENTION_MONTHS: z.coerce.number().int().min(1, "REBOUND_RETENTION_MONTHS must be 1 to 120.").max(120, "REBOUND_RETENTION_MONTHS must be 1 to 120.").default(13),
 });
 
@@ -22,6 +25,10 @@ export type Config = {
   trustProxy: boolean;
   /** Sign-ups not seen for this many months are deleted. */
   retentionMonths: number;
+  /** An OpenAI-compatible endpoint for explanations. With no key, explanations are switched off. */
+  aiUrl: string;
+  aiKey: string;
+  aiModel: string;
 };
 
 /** Reads settings from the environment and says plainly which one is missing or too short. */
@@ -49,5 +56,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     secret: c.REBOUND_SECRET,
     trustProxy: c.REBOUND_TRUST_PROXY === "true" || c.REBOUND_TRUST_PROXY === "1",
     retentionMonths: c.REBOUND_RETENTION_MONTHS,
+    aiUrl: c.REBOUND_AI_URL,
+    aiKey: c.REBOUND_AI_KEY,
+    aiModel: c.REBOUND_AI_MODEL,
   };
 }

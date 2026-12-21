@@ -7,6 +7,9 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 ### Added
 
 - Branding and motion on the admin screen. `/` still sends people to `/admin`.
+- Explanations: with `REBOUND_AI_KEY` set, each group page asks an AI model (any OpenAI-compatible endpoint, `REBOUND_AI_URL` and `REBOUND_AI_MODEL`) why the group hasn't paid, which plan would fit, and drafts a message. Only the group's shape, your prices and your product description are sent; drafts that would give the person away are retried once.
+- Offers inside your product: `Rebound.offer()` now returns the offer you switch on for a group, and `Rebound.accepted()` counts accepts. Offers need an `https://` checkout link and are never shown to groups marked real shared use or converted, groups with a paying account, or groups the explanation says to leave alone, checked in code and by the database.
+- **Settings** page for prices, currency and your product description.
 - Team sign-ins: add teammates on the **Team** page as admins or members, each with their own password (kept as a scrypt hash). The owner still signs in as `admin`.
 - Several products: add up to 20 more on the **Products** page, each with its own public and server key. Grouping, feature use, payments, deletion requests and `GET /api/groups` stay within one product, and two products may use the same account id. The admin screen filters by product.
 - More clues for grouping: sign-ups from the same network neighbourhood with the same browser setup (browser family, system, time zone, language and screen size) within 60 days, and pairs of throwaway-mail addresses. Busy networks and colleagues from the same company are left out. Network and setup fingerprints are wiped after 30 days; the address itself is never stored.

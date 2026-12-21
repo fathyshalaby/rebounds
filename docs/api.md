@@ -158,7 +158,24 @@ Reply: `200 {"ok": true, "removed": 3}`, the number of sign-ups deleted.
 
 ### Offers
 
-`GET /api/public/offer` always answers `{"offer": null}` and `POST /api/public/offer-accepted` always answers `{"ok": true}`. Offers shown inside your product are part of Rebound Cloud; these keep the same snippet working on both.
+`GET /api/public/offer?key=rb_pub_...&device=6f1c...` answers the live offer for this browser's group, and records a view (once per browser per day):
+
+```json
+{
+  "offer": {
+    "headline": "A smaller plan, made for one",
+    "body": "More room than the free plan, without paying for seats you don't need.",
+    "price": 10,
+    "period": "monthly",
+    "cta": "Start the solo plan",
+    "checkout_url": "https://pay.example.com/solo"
+  }
+}
+```
+
+Everyone else, including unknown keys and browsers, gets `200 {"offer": null}`. The answer never holds anything about the group. When an offer is shown: [Explanations and offers](ai-and-offers.md#when-an-offer-is-shown).
+
+`POST /api/public/offer-accepted` with `{"key": "rb_pub_...", "device": "6f1c..."}` records an accept for the browser's live offer, and always answers `{"ok": true}`.
 
 ### `GET /health`
 

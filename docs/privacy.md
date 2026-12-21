@@ -33,6 +33,14 @@ The retention period is 13 months since the account was last seen, unless you se
 - **The IP address.** Rebound cuts it down to its neighbourhood, fingerprints that and drops the rest; the fingerprint is wiped after 30 days. Your reverse proxy may log IP addresses: check its settings if that matters to you.
 - **The browser settings themselves**, names or page content.
 
+## What the AI is sent
+
+Only when you press **Explain**, and only if you set `REBOUND_AI_KEY`: the group's shape (counts, dates, how its accounts are linked, which features they use), your prices and your product description. Never emails, masked or not, account ids, browser ids or fingerprints. See [Explanations and offers](ai-and-offers.md#what-the-ai-is-sent). Your AI provider's own terms apply to what it receives.
+
+## Offers
+
+`offer_events` counts views and accepts per group, browser fingerprint and day. An offer's answer to the browser holds only its copy and checkout link.
+
 ## What the person signing up can see
 
 Public endpoints answer the same way whether or not an account was linked, so someone signing up can't use Rebound's replies to learn what you know about them.

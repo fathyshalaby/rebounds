@@ -1,6 +1,6 @@
 # Configuration
 
-Rebound reads eight settings from the environment. With Docker Compose they come from `.env`; without Docker, run with `node --env-file=.env` or set them however your host does.
+Rebound reads eleven settings from the environment. With Docker Compose they come from `.env`; without Docker, run with `node --env-file=.env` or set them however your host does.
 
 `npm run keys` prints fresh values for the four keys.
 
@@ -13,6 +13,9 @@ Rebound reads eight settings from the environment. With Docker Compose they come
 | `REBOUND_ADMIN_PASSWORD` | yes | At least 12 characters | The owner's password for `/admin`, with the user name `admin`. Teammates get their own on the Team page. |
 | `REBOUND_SECRET` | yes | At least 32 characters | Salts the email, browser and network fingerprints. Set it once. |
 | `REBOUND_TRUST_PROXY` | no | `true` or `false`, default `false` | Read the visitor's network from `X-Forwarded-For`. Turn it on only behind a proxy you run, such as nginx or Caddy. |
+| `REBOUND_AI_KEY` | no | Your AI provider's key | Turns on explanations. See [Explanations and offers](ai-and-offers.md). |
+| `REBOUND_AI_URL` | no | A web address, default `https://api.openai.com/v1` | Any OpenAI-compatible chat-completions endpoint. |
+| `REBOUND_AI_MODEL` | no | default `gpt-4o-mini` | The model to ask. It must support structured (JSON schema) answers. |
 | `REBOUND_RETENTION_MONTHS` | no | 1 to 120, default `13` | Delete sign-ups not seen for this many months. See [Privacy and data](privacy.md). |
 
 If a setting is missing or too short, Rebound refuses to start and names it:
@@ -22,6 +25,8 @@ Rebound can't start:
 - REBOUND_SERVER_KEY is missing.
 Run `npm run keys` for fresh keys.
 ```
+
+Prices, currency and your product description are set on the admin screen under **Settings**, not here.
 
 ## Changing a key
 
