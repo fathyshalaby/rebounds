@@ -49,4 +49,4 @@ To try a change by hand, run `npm run dev` with a `.env` (see [Getting started](
 3. Make sure typecheck, tests and build pass.
 4. Open a pull request and fill in the template.
 
-Small, focused pull requests are reviewed fastest. By contributing, you agree that your work is released under the [MIT license](LICENSE), and to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Small, focused pull requests are reviewed fastest. By contributing, you agree that your work is released under the [GNU AGPL v3](LICENSE), and to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

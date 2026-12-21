@@ -18,6 +18,8 @@ Every call Rebound answers, with its key, body and replies. The snippet uses the
 | [`POST /api/public/usage`](#post-apipublicusage) | public | browser |
 | [`POST /api/public/paid`](#post-apipublicpaid) | server | your server only |
 | [`GET /api/groups`](#get-apigroups) | server | your server only |
+| [`POST /api/public/forget`](#post-apipublicforget) | server | your server only |
+| [`POST /api/purge`](#post-apipurge) | server | your scheduler |
 | [`GET /api/public/offer`](#offers) | none | browser |
 | [`POST /api/public/offer-accepted`](#offers) | none | browser |
 | `GET /rebound.js` | none | browser: the snippet |
@@ -28,10 +30,16 @@ Endpoints under `/api/public` accept calls from any website (CORS `*`) and refus
 
 ### `POST /api/public/signup`
 
-Records a new account and links it to earlier ones that share its browser or mailbox.
+Records a new account and links it to earlier ones that share its browser or mailbox, or its network and browser setup. See [How grouping works](how-grouping-works.md).
 
 ```json
-{ "key": "rb_pub_...", "account_id": "user_123", "device": "6f1c...", "email": "ada@example.com" }
+{
+  "key": "rb_pub_...",
+  "account_id": "user_123",
+  "device": "6f1c...",
+  "email": "ada@example.com",
+  "setup": { "tz": "Europe/Berlin", "lang": "de-DE", "screen": "1512x982" }
+}
 ```
 
 | Field | Rules |
@@ -40,6 +48,9 @@ Records a new account and links it to earlier ones that share its browser or mai
 | `account_id` | Your id for the account, 1 to 200 characters. |
 | `device` | The browser id from `Rebound.deviceId()`, 1 to 128 characters. |
 | `email` | Optional, up to 320 characters. |
+| `setup` | Optional; the snippet fills it in. `tz` (time zone, up to 64 characters), `lang` (up to 35) and `screen` (`WIDTHxHEIGHT`). Combined with the browser family and system from the `User-Agent` header and fingerprinted; the values themselves aren't stored. |
+
+Rebound also reads the caller's network from the connection (or from `X-Forwarded-For` when `REBOUND_TRUST_PROXY` is on). Call it from the browser, or forward those headers, for network links to work.
 
 Reply: `200 {"ok": true}`. The reply never says whether the account was linked, because the person signing up can read it.
 
@@ -102,13 +113,43 @@ curl https://rebound.yourcompany.com/api/groups?status=open \
       "paidAccounts": 0,
       "emails": ["m•••@gmail.com"],
       "firstSeen": "2026-12-20T21:56:10.112Z",
-      "lastSeen": "2026-12-20T21:57:02.540Z"
+      "lastSeen": "2026-12-20T21:57:02.540Z",
+      "confidence": 0.95,
+      "members": [
+        {
+          "signupId": "5d2c...",
+          "accountId": "user_123",
+          "emailMasked": "m•••@gmail.com",
+          "reasons": ["same browser"],
+          "paid": false,
+          "signedUpAt": "2026-12-20T21:56:10.112Z"
+        }
+      ]
     }
   ]
 }
 ```
 
-`emails` holds masked addresses, one per distinct masked form.
+`emails` holds masked addresses, one per distinct masked form. `confidence` (0 to 1) says how sure Rebound is that one person or team is behind the group. Each member lists `reasons` it's linked: `same browser`, `same mailbox`, `same network and setup` or `throwaway email`.
+
+### `POST /api/public/forget`
+
+Deletes everything Rebound keeps about an account, for a deletion request, and rebuilds its group without it.
+
+```sh
+curl -X POST https://rebound.yourcompany.com/api/public/forget \
+  -H "Authorization: Bearer $REBOUND_SERVER_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"account_id": "user_123"}'
+```
+
+Reply: `200 {"ok": true, "removed": 1}`. `removed` is `0` when Rebound had nothing for that account, which is still a success.
+
+### `POST /api/purge`
+
+Runs the clean-up now: deletes sign-ups not seen for `REBOUND_RETENTION_MONTHS` months and wipes network and setup fingerprints older than 30 days. Rebound already runs it daily; call it from your own scheduler if your host stops idle processes.
+
+Reply: `200 {"ok": true, "removed": 3}`, the number of sign-ups deleted.
 
 ### Offers
 

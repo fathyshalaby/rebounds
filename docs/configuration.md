@@ -1,6 +1,6 @@
 # Configuration
 
-Rebound reads six settings from the environment. With Docker Compose they come from `.env`; without Docker, run with `node --env-file=.env` or set them however your host does.
+Rebound reads eight settings from the environment. With Docker Compose they come from `.env`; without Docker, run with `node --env-file=.env` or set them however your host does.
 
 `npm run keys` prints fresh values for the four keys.
 
@@ -11,7 +11,9 @@ Rebound reads six settings from the environment. With Docker Compose they come f
 | `REBOUND_PUBLIC_KEY` | yes | At least 8 characters | Goes in the `<script>` tag on your site. Safe to be public. |
 | `REBOUND_SERVER_KEY` | yes | At least 32 characters, different from the public key | For calls from your own server: reporting payments and reading groups. Keep it private. |
 | `REBOUND_ADMIN_PASSWORD` | yes | At least 12 characters | Password for `/admin`, with the user name `admin`. |
-| `REBOUND_SECRET` | yes | At least 32 characters | Salts the email and browser fingerprints. Set it once. |
+| `REBOUND_SECRET` | yes | At least 32 characters | Salts the email, browser and network fingerprints. Set it once. |
+| `REBOUND_TRUST_PROXY` | no | `true` or `false`, default `false` | Read the visitor's network from `X-Forwarded-For`. Turn it on only behind a proxy you run, such as nginx or Caddy. |
+| `REBOUND_RETENTION_MONTHS` | no | 1 to 120, default `13` | Delete sign-ups not seen for this many months. See [Privacy and data](privacy.md). |
 
 If a setting is missing or too short, Rebound refuses to start and names it:
 

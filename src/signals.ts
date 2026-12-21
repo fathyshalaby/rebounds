@@ -34,7 +34,7 @@ export function maskEmail(email: string): string | null {
  * A salted, one-way fingerprint. Emails and browser ids are stored only in this form,
  * so the database can tell two sign-ups match without holding the address itself.
  */
-export function fingerprint(secret: string, kind: "email" | "device", value: string): string {
+export function fingerprint(secret: string, kind: "email" | "device" | "network" | "setup", value: string): string {
   return createHmac("sha256", secret).update(`${kind}:${value}`).digest("hex");
 }
 
@@ -52,12 +52,22 @@ export type GroupStatus = (typeof GROUP_STATUSES)[number];
 const key = z.string().trim().min(1).max(200);
 const device = z.string().trim().min(1).max(128);
 
+/** Coarse browser settings the snippet sends with a sign-up; never stored as they are. */
+const setupSchema = z.object({
+  tz: z.string().trim().max(64).optional(),
+  lang: z.string().trim().max(35).optional(),
+  screen: z.string().trim().regex(/^\d{2,5}x\d{2,5}$/).optional(),
+});
+
 export const signupSchema = z.object({
   key,
   account_id: z.string().trim().min(1).max(200),
   device,
   email: z.string().trim().max(320).optional(),
+  setup: setupSchema.optional(),
 });
+
+export const forgetSchema = z.object({ account_id: z.string().trim().min(1).max(200) });
 
 export const usageSchema = z.object({
   key,

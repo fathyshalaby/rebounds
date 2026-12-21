@@ -60,13 +60,18 @@ erDiagram
     text device_hash "fingerprint"
     text email_hash "fingerprint"
     text email_masked
+    bool email_throwaway
+    text network_hash "fingerprint, wiped after 30 days"
+    text setup_hash "fingerprint, wiped after 30 days"
+    uuid matched_signup "linked by network"
+    text kept_apart "in_use_together or owner"
     uuid group_id
     timestamptz paid_at
     numeric paid_monthly
   }
 ```
 
-The schema is in [`migrations/001_core.sql`](../migrations/001_core.sql).
+The schema is in [`migrations/`](../migrations/).
 
 ## The code
 
@@ -76,7 +81,8 @@ The schema is in [`migrations/001_core.sql`](../migrations/001_core.sql).
 | [`src/config.ts`](../src/config.ts) | Reads and checks the settings, and says plainly what's missing. |
 | [`src/app.ts`](../src/app.ts) | Every HTTP route, key check and input check. |
 | [`src/signals.ts`](../src/signals.ts) | Mailbox roots, masking, fingerprints, input rules, key generation. |
-| [`src/store.ts`](../src/store.ts) | All database reads and writes, including grouping and merging. |
+| [`src/clues.ts`](../src/clues.ts) | Network neighbourhood, browser setup, throwaway and work addresses. |
+| [`src/store.ts`](../src/store.ts) | All database reads and writes: grouping, merging, splitting, deletion and retention. |
 | [`src/admin.ts`](../src/admin.ts) | The admin screen, as server-rendered HTML. |
 | [`src/db.ts`](../src/db.ts) | The database connection and the migration runner. |
 | [`public/rebound.js`](../public/rebound.js) | The browser snippet. No dependencies, no build step. |
