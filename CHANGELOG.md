@@ -6,6 +6,10 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Bring in the people who already use your product by account id and email, with `POST /api/public/import` or a CSV upload on the admin screen. Rebound never connects to your database.
+- Data protection documents on the **Settings** page: a draft risk assessment, your reason in law, the entry for your record of processing and a privacy-notice paragraph, filled in with your details.
+- AI-written text is labelled on the admin screen and marked so other software can recognise it; plans the AI named carry the mark in Stripe.
+- The install instructions now wait for the visitor's permission by default (`data-consent="wait"`). Existing installs keep working as they are.
 - Plan builder: the **Plans** page shows which features groups use and suggests up to three plans that fit them, priced from your standard plan. **Polish with AI** renames and reprices them with your own AI key, and **Create in Stripe** makes the product, monthly price and payment link with your own key (`REBOUND_STRIPE_KEY`). Pressing the button twice makes one plan.
 - Price tests: the **Price tests** page proposes tests from explained groups, keeps every third group as a comparison, counts payments reported after the start and shows the paid rate for each side. Each group's page says which side of a running test it is on.
 - Everything is now in the core; Rebound Cloud adds hosting, the AI included and support.

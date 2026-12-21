@@ -9,7 +9,7 @@ For each sign-up, the `signups` table holds:
 | Column | What it is | Kept for |
 |---|---|---|
 | `account_id` | Your own id for the account, as you sent it. | The retention period |
-| `device_hash` | A salted fingerprint (HMAC-SHA256 with `REBOUND_SECRET`) of the browser id. | The retention period |
+| `device_hash` | A salted fingerprint (HMAC-SHA256 with `REBOUND_SECRET`) of the browser id. Empty for an account your server sent, until its first visit. | The retention period |
 | `email_hash` | A salted fingerprint of the mailbox, after removing `+tags` and Gmail dots. Empty if you sent no email. | The retention period |
 | `email_masked` | The first letter and the domain, such as `m•••@gmail.com`, for people to read. `hidden` if you sent no email. | The retention period |
 | `email_throwaway` | Whether the address was on a throwaway-mail service. | The retention period |
@@ -18,6 +18,7 @@ For each sign-up, the `signups` table holds:
 | `matched_signup`, `kept_apart` | Which earlier sign-up it was linked to by network, and whether it was set apart. | The retention period |
 | `group_id` | The group it belongs to, if any. | The retention period |
 | `paid_at`, `paid_monthly` | When your server reported a payment, and the amount you sent. | The retention period |
+| `imported_at` | When you brought in the account as an existing user. Empty for new sign-ups. | The retention period |
 | `created_at`, `last_seen_at` | When it signed up, and when it last signed up again. | The retention period |
 
 For each group, the `groups` table holds a label, a status, your note and the feature counts.
@@ -38,6 +39,8 @@ The retention period is 13 months since the account was last seen, unless you se
 ## What the AI is sent
 
 Only when you press **Explain**, and only if you set `REBOUND_AI_KEY`: the group's shape (counts, dates, how its accounts are linked, which features they use), your prices and your product description. Never emails, masked or not, account ids, browser ids or fingerprints. See [Explanations and offers](ai-and-offers.md#what-the-ai-is-sent). Your AI provider's own terms apply to what it receives.
+
+What the AI writes is labelled on the admin screen, also in a form other software can read, and plans it named are marked in Stripe's metadata. Text you copy into an email loses that mark, so tell people yourself where the law asks for it. Fixed rules, not AI, decide which accounts are grouped.
 
 **Polish with AI** on the Plans page sends feature names, how many groups use each one and how often, your price and the candidate plans. Nothing about any one person. See [Plans and price tests](plans-and-price-tests.md#polish-with-ai).
 
@@ -76,10 +79,16 @@ Rebound cleans up by itself once a day, and once when it starts:
 
 If you run several copies of Rebound, they share the work safely. To run the clean-up from your own scheduler as well, call `POST /api/purge` with the server key.
 
+## Who is responsible
+
+You are: Rebound runs on your servers, and its makers never receive the data. In GDPR terms you are the controller. You need a reason in law, a clear privacy notice, the visitor's permission before anything is stored in their browser (in the EU, almost always), and an answer for people who object or want their data deleted.
+
+**Documents ready for you to fill in:** the admin screen's Settings page has a download with a draft risk assessment, the reasoning for using the data, the entry for your record of processing and a full paragraph for your privacy notice, filled in with your company, product and retention period. It is a draft for your adviser, not legal advice.
+
 ## Your privacy notice
 
-Rebound helps you stop repeated free trials. Many teams describe it in their privacy notice along these lines (check it with your own adviser):
+A short version for your privacy notice (check it with your own adviser; the download above has a longer one):
 
 > To prevent abuse of our free plan, we keep a one-way fingerprint of your email address, of a random identifier stored in your browser and, for 30 days, of your network and browser settings, and compare them with other sign-ups. We don't keep your email address or IP address for this purpose, and we don't share this data with anyone.
 
-The browser id is kept in local storage for this one purpose. Whether you need consent for that depends on where you and your users are; ask your adviser. If you do, the snippet can [wait for it](integrate.md#waiting-for-permission).
+The browser id is kept in local storage for this one purpose. The install instructions [wait for the visitor's permission](integrate.md#waiting-for-permission) before storing it; leave that off only if your adviser says you don't need it.

@@ -52,8 +52,10 @@ No Docker? See [Running without Docker](docs/self-hosting.md#running-without-doc
 ## Add it to your product
 
 ```html
-<script src="https://rebound.yourcompany.com/rebound.js" data-key="rb_pub_..."></script>
+<script src="https://rebound.yourcompany.com/rebound.js" data-key="rb_pub_..." data-consent="wait"></script>
 <script>
+  // Once the visitor has agreed in your cookie banner; nothing is stored or sent before:
+  Rebound.consent(true);
   // After someone creates an account:
   Rebound.signup(user.id, user.email);
 </script>
@@ -70,6 +72,8 @@ curl -X POST https://rebound.yourcompany.com/api/public/paid \
   -H "Content-Type: application/json" \
   -d '{"account_id": "user_123", "amount": 19}'
 ```
+
+Already have users? Bring them in by account id and email, on the admin screen or [from your server](docs/integrate.md#accounts-from-your-own-system). Rebound never connects to your database.
 
 Every snippet call fails quietly: if Rebound is down, your sign-up page keeps working. The full guide is in [Add it to your product](docs/integrate.md).
 
@@ -97,7 +101,7 @@ More in [How grouping works](docs/how-grouping-works.md) and [Architecture](docs
 - **Replies never tell.** The person signing up can't learn from Rebound's answers whether they were linked.
 - **Deletion in one call.** Delete someone's data from the admin screen or `POST /api/public/forget`; old sign-ups are deleted automatically after 13 months.
 
-Details, deletion requests and retention: [Privacy and data](docs/privacy.md).
+Details, deletion requests, retention and ready-made documents for your data protection file: [Privacy and data](docs/privacy.md).
 
 ## Core or Cloud
 

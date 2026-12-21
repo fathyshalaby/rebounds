@@ -2,6 +2,7 @@
  * The few Stripe calls the plan builder makes, with the customer's own key.
  * The key stays on your server: it never reaches a browser.
  */
+import { AI_METADATA } from "./ai-marking.js";
 import { stripeForm, toMinorUnits, type CreatePlanInput } from "./plans.js";
 
 const API = "https://api.stripe.com/v1";
@@ -62,7 +63,7 @@ export type CreatedStripePlan = {
  */
 export async function createStripePlan(
   key: string,
-  plan: CreatePlanInput & { currency: string; featureLabels: string[] },
+  plan: Omit<CreatePlanInput, "ai_written"> & { ai_written?: boolean; currency: string; featureLabels: string[] },
   idempotencyKey: string,
   fetchImpl?: typeof fetch,
 ): Promise<CreatedStripePlan> {
@@ -79,7 +80,11 @@ export async function createStripePlan(
     {
       name: plan.name,
       description,
-      metadata: { created_by: "rebound", features: plan.features.join(",").slice(0, 500) },
+      metadata: {
+        created_by: "rebound",
+        features: plan.features.join(",").slice(0, 500),
+        ...(plan.ai_written && AI_METADATA),
+      },
       default_price_data: {
         currency: plan.currency,
         unit_amount: toMinorUnits(plan.monthly_price, plan.currency),

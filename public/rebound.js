@@ -1,13 +1,13 @@
 /*
  * Rebound browser snippet (MIT).
- *   <script src="https://YOUR-REBOUND-ADDRESS/rebound.js" data-key="rb_pub_..."></script>
+ *   <script src="https://YOUR-REBOUND-ADDRESS/rebound.js" data-key="rb_pub_..." data-consent="wait"></script>
+ *   Rebound.consent(true)             once the visitor has agreed, on each page (false if they refuse)
  *   Rebound.signup(accountId, email)  after someone creates an account
  *   Rebound.track("exports")          when someone uses a feature (a short name you choose)
  *   Rebound.offer()                   where you show an upgrade prompt; resolves to an offer or null
  *   Rebound.accepted()                when they click the offer
- *   Rebound.consent(true or false)    with data-consent="wait" on the tag: nothing is stored or
- *                                     sent until you pass true on that page. signup() answers
- *                                     null meanwhile, and is sent when you pass true
+ * With data-consent="wait" nothing is stored or sent until consent(true). signup() answers null
+ * meanwhile, and is sent when you pass true. Without the attribute it starts straight away.
  * Stores one random id in the browser's local storage. With a sign-up it also sends the time
  * zone, language and screen size, which Rebound fingerprints and wipes after 30 days.
  * Every call fails quietly: Rebound never breaks your page.

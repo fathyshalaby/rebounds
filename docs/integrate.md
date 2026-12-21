@@ -1,6 +1,6 @@
 # Add Rebound to your product
 
-Three calls cover the whole game: one when someone signs up, one when they use a feature, and one from your server when they pay.
+A few calls cover everything: the visitor's permission, a sign-up, a feature being used, and a payment.
 
 In the examples, `https://rebound.yourcompany.com` is wherever you run Rebound.
 
@@ -9,8 +9,22 @@ In the examples, `https://rebound.yourcompany.com` is wherever you run Rebound.
 Load the snippet on your sign-up page, with your **public** key:
 
 ```html
-<script src="https://rebound.yourcompany.com/rebound.js" data-key="rb_pub_..."></script>
+<script src="https://rebound.yourcompany.com/rebound.js" data-key="rb_pub_..." data-consent="wait"></script>
 ```
+
+### Waiting for permission
+
+Rebound keeps a random id in the visitor's browser. In the EU that almost always needs their permission first, so `data-consent="wait"` keeps the snippet silent until you pass their answer on from your cookie banner:
+
+```js
+Rebound.consent(true); // or false
+```
+
+Until you pass `true`, nothing is stored or sent: `Rebound.signup(...)` resolves to `null` straight away and is sent if they agree on that page, `offer()` resolves to `null` and `deviceId()` returns `null`. `false` drops those sign-ups and forgets the browser. Pass the answer on every page: the snippet doesn't remember it.
+
+If your visitors don't have to be asked, leave `data-consent="wait"` off and skip this call.
+
+### The call itself
 
 After an account has been created, tell Rebound about it:
 
@@ -53,20 +67,6 @@ curl -X POST https://rebound.yourcompany.com/api/public/signup \
   -d '{"key": "rb_pub_...", "account_id": "user_123", "device": "<the device id>", "email": "ada@example.com"}'
 ```
 
-### Waiting for permission
-
-If you need the visitor's permission before storing anything in their browser, add `data-consent="wait"` to the script tag and pass their answer on:
-
-```html
-<script src="https://rebound.yourcompany.com/rebound.js" data-key="rb_pub_..." data-consent="wait"></script>
-```
-
-```js
-Rebound.consent(true); // or false
-```
-
-Until you pass `true`, nothing is stored or sent: `Rebound.signup(...)` resolves to `null` straight away and is sent if they agree on that page, `offer()` resolves to `null` and `deviceId()` returns `null`. `false` drops those sign-ups and forgets the browser. Pass the answer on every page, from your own consent tool: the snippet doesn't remember it.
-
 ## 2. Track features (optional)
 
 Where people use something you care about, report it with a short name you choose:
@@ -107,6 +107,25 @@ await fetch("https://rebound.yourcompany.com/api/public/paid", {
   body: JSON.stringify({ account_id: user.id, amount: 19 }),
 });
 ```
+
+## Accounts from your own system
+
+Rebound never connects to your database. To bring in people who already use your product, send their account ids and emails from your server, up to 500 per call, or upload a CSV file at the bottom of the admin screen (up to 20,000 lines).
+
+```sh
+curl -X POST https://rebound.yourcompany.com/api/public/import \
+  -H "Authorization: Bearer $REBOUND_SERVER_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"existing": true, "accounts": [{"account_id": "user_123", "email": "ada@example.com"}]}'
+# {"ok":true,"added":1,"known":0,"linked":0}
+```
+
+- Send people on your free plan only; those who already pay would distort your figures.
+- Any field besides `account_id` and `email` is refused. The email is stored as a fingerprint and a masked form, like any other.
+- Sending an account twice is harmless.
+- Accounts are grouped by mailbox straight away. The browser is added when the person next visits; two existing users who turn out to share a computer are kept apart.
+
+With `"existing": false` you report new sign-ups this way instead of from the browser. Without the snippet, nothing is stored in anyone's browser, but Rebound then only recognises variations of one email address, and can't show offers in your product.
 
 ## Rebound never breaks your page
 

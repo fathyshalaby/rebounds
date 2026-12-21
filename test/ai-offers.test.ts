@@ -137,6 +137,9 @@ describe.skipIf(!TEST_DATABASE_URL)("AI explanations and offers", () => {
       const page = await (await get(`/admin/groups/${id}`, owner)).text();
       expect(page).toContain("one freelancer who relies on exports");
       expect(page).toContain("A smaller plan, made for one");
+      // People can see that the AI wrote it, and so can software.
+      expect(page).toContain("Written by AI");
+      expect(page).toMatch(/<div class="draft" data-ai-generated="true" data-digital-source-type="[^"]+trainedAlgorithmicMedia">/);
     });
 
     it("asks once more when the draft would tell the person they were noticed", async () => {

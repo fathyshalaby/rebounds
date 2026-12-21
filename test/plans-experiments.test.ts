@@ -208,6 +208,8 @@ describe.skipIf(!TEST_DATABASE_URL)("plan builder and price tests", () => {
       const page = await res.text();
       expect(page).toContain("Export Pass");
       expect(page).toContain("For one person who exports every week.");
+      expect(page).toContain('name="ai_written" value="on"');
+      expect(await (await get("/admin/plans", owner, smart)).text()).not.toContain("ai_written");
       expect(ai.prompts).toHaveLength(1);
       expect(ai.prompts[0]).toContain("Exports");
       expect(ai.prompts[0]).not.toMatch(/gmail|outlook|ana_1|device-/);

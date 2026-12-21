@@ -1,7 +1,9 @@
 import { html, raw } from "hono/html";
 
 import { GROUP_STATUSES, type GroupStatus } from "./signals.js";
-import type { GroupRow, LinkReason } from "./store.js";
+import { AI_WRITTEN } from "./ai-marking.js";
+import type { AccountList } from "./import.js";
+import type { GroupRow, ImportCounts, LinkReason } from "./store.js";
 import type { Diagnosis, SavedOffer, Settings } from "./advice.js";
 import { billingLabel, pct, tooFewToTell, type Proposal } from "./experiments.js";
 import { featureLabel, type FeatureStat, type PlanSuggestion } from "./plans.js";
@@ -148,6 +150,9 @@ function topFeatures(usage: Record<string, number>) {
     .slice(0, 8);
 }
 
+/** Attributes that tell software the text inside was written by AI. */
+const AI_TEXT = raw(`data-ai-generated="true" data-digital-source-type="${AI_WRITTEN}"`);
+
 export function adminPage(props: {
   who: SignedIn;
   groups: GroupRow[];
@@ -160,12 +165,18 @@ export function adminPage(props: {
   live?: Set<string>;
   saved: boolean;
   forgotten?: number | null;
+  /** What came of an uploaded list of existing users. */
+  upload?: { problem: string } | { counts: ImportCounts; list: AccountList } | null;
 }) {
-  const { who, groups, counts, filter, saved, forgotten = null, product, products = [], live = new Set<string>() } = props;
+  const { who, groups, counts, filter, saved, forgotten = null, product, products = [], live = new Set<string>(), upload = null } = props;
   const tabs: Array<[GroupStatus | undefined, string]> = [
     [undefined, "All"],
     ...GROUP_STATUSES.map((s): [GroupStatus, string] => [s, STATUS_LABEL[s]]),
   ];
+  const productSelect = html`<select name="product" aria-label="Product" style="width:auto">
+    <option value="main">Main product</option>
+    ${products.map((p) => html`<option value="${p.id}" ${product === p.id ? html`selected` : ""}>${p.name}</option>`)}
+  </select>`;
   const query = (status: GroupStatus | undefined, p: string | undefined) => {
     const q = new URLSearchParams();
     if (status) q.set("status", status);
@@ -202,6 +213,11 @@ export function adminPage(props: {
         : ""}
 
       ${saved ? html`<p class="saved" role="status">Saved.</p>` : ""}
+      ${upload === null
+        ? ""
+        : "problem" in upload
+          ? html`<p class="error" role="alert">${upload.problem}</p>`
+          : html`<p class="saved" role="status">${upload.counts.added} ${upload.counts.added === 1 ? "account" : "accounts"} added${upload.counts.known > 0 ? `, ${upload.counts.known} already here` : ""}. ${upload.counts.linked > 0 ? `${upload.counts.linked} of them ${upload.counts.linked === 1 ? "belongs" : "belong"} with another account.` : "No repeats among them so far."}${upload.list.skipped > 0 ? ` ${upload.list.skipped} repeated or incomplete lines left out.` : ""}${upload.list.ignoredColumns.length > 0 ? ` Not kept: ${upload.list.ignoredColumns.join(", ")}.` : ""}</p>`}
       ${forgotten !== null
         ? html`<p class="saved" role="status">${forgotten > 0 ? "Deleted everything kept about that account." : "No sign-up has that account id. Nothing was deleted."}</p>`
         : ""}
@@ -264,16 +280,20 @@ export function adminPage(props: {
           )}
 
       ${allowed(who, "admin")
-        ? html`<section class="forget" aria-labelledby="forget-title">
+        ? html`<section class="forget" aria-labelledby="import-title">
+            <h2 id="import-title">Bring in your existing users</h2>
+            <p>Upload a list of people on your free plan as CSV, with the headings <code>account_id</code> and <code>email</code>. Other columns are ignored, email addresses are never stored in full, and people who already pay are best left out. Your server can <a href="https://github.com/fathyshalaby/rebounds/blob/main/docs/integrate.md#accounts-from-your-own-system">send them too</a>.</p>
+            <form method="post" action="/admin/import" enctype="multipart/form-data">
+              ${products.length > 0 ? productSelect : ""}
+              <input name="list" type="file" aria-label="List of existing users" required accept=".csv,.tsv,.txt,text/csv,text/plain" />
+              <button type="submit">Bring them in</button>
+            </form>
+          </section>
+          <section class="forget" aria-labelledby="forget-title">
             <h2 id="forget-title">Delete someone's data</h2>
             <p>For a deletion request: enter the account id from your product. Everything Rebound keeps about that account is deleted, and its group is rebuilt without it.</p>
             <form method="post" action="/admin/forget">
-              ${products.length > 0
-                ? html`<select name="product" aria-label="Product" style="width:auto">
-                    <option value="main">Main product</option>
-                    ${products.map((p) => html`<option value="${p.id}" ${product === p.id ? html`selected` : ""}>${p.name}</option>`)}
-                  </select>`
-                : ""}
+              ${products.length > 0 ? productSelect : ""}
               <input name="account_id" aria-label="Account id" required maxlength="200" placeholder="Account id, e.g. user_123" />
               <button type="submit">Delete</button>
             </form>
@@ -487,15 +507,15 @@ export function groupPage(props: {
       <section class="panel" aria-labelledby="why-title">
         <h2 id="why-title">Why they haven't paid</h2>
         ${d
-          ? html`<p style="color:var(--ink);font-size:15px">${d.diagnosis}</p>
+          ? html`<p style="color:var(--ink);font-size:15px" ${AI_TEXT}>${d.diagnosis}</p>
               <p><b>${CATEGORY_LABEL[d.category] ?? d.category}</b> · Recommended: <b>${d.offer_type}</b></p>
-              <p>${d.confidence_note}</p>
+              <p ${AI_TEXT}>${d.confidence_note}</p>
               ${d.offer_type === "throttle"
                 ? html`<p class="hint">Rebound doesn't limit or block anyone. If you decide to limit their free use, that happens in your product.</p>`
                 : ""}
               <h3 style="font-size:15px;margin:14px 0 6px">${d.offer_type === "do nothing" ? "Why no message" : "A message you could send"}</h3>
-              <div class="draft">${d.offer_draft}</div>
-              <p style="margin-top:8px;font-size:13px">Explained ${day.format(d.createdAt)}.</p>`
+              <div class="draft" ${AI_TEXT}>${d.offer_draft}</div>
+              <p style="margin-top:8px;font-size:13px">Written by AI on ${day.format(d.createdAt)}. Read it before you send it.</p>`
           : html`<p>Not explained yet. Rebound sends the AI the group's shape (how many accounts, how they're linked, which features they use), your prices and your product description. Never emails, account ids or browser ids.</p>`}
         ${aiReady
           ? html`<form method="post" action="/admin/groups/${g.id}/explain"><button type="submit">${d ? "Explain again" : "Explain this group"}</button></form>`
@@ -594,6 +614,11 @@ export function settingsPage(props: { who: SignedIn; settings: Settings; saved?:
         ${ai.ready
           ? html`<p>Explanations use <code>${ai.model}</code> at <code>${ai.host}</code>.</p>`
           : html`<p>Explanations are off. Set <code>REBOUND_AI_KEY</code> in your settings and restart Rebound to turn them on.</p>`}
+      </section>
+      <section class="panel" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Data protection documents</h2>
+        <p>You decide how your users' data is used, so you need to write that down. This file does most of it: a draft risk assessment, your reason in law, the entry for your records and a paragraph for your privacy notice. Fill in the gaps and have your adviser check it.</p>
+        <p><a href="/admin/privacy-documents" download>Download the documents</a></p>
       </section>`,
   );
 }
@@ -663,14 +688,15 @@ export function plansPage(props: {
               ${aiReady && !polished
                 ? html`<form method="post" action="/admin/plans/polish${productQuery}"><input type="hidden" name="product" value="${product}" /><button type="submit" class="quiet">Polish names and prices with AI</button></form>`
                 : ""}
-              ${polished ? html`<p>Names, prices and reasons below are the AI's suggestions. Change anything before you create a plan.</p>` : ""}
+              ${polished ? html`<p>Names, prices, descriptions and reasons below were written by AI. Change anything before you create a plan.</p>` : ""}
               ${suggestions.map(
                 (s, i) => html`<form method="post" action="/admin/plans" class="plan">
                   <input type="hidden" name="token" value="${tokens[i]}" />
                   <input type="hidden" name="product" value="${product}" />
                   ${s.features.map((f) => html`<input type="hidden" name="features" value="${f}" />`)}
+                  ${polished ? html`<input type="hidden" name="ai_written" value="on" />` : ""}
                   <p><strong>${s.features.map(featureLabel).join(", ")}</strong>: fits ${s.groupIds.length} ${s.groupIds.length === 1 ? "group" : "groups"}, about ${money(s.estimatedMonthly)} ${currency} a month if they all take it.</p>
-                  ${"rationale" in s && s.rationale ? html`<p>${s.rationale}</p>` : ""}
+                  ${"rationale" in s && s.rationale ? html`<p ${AI_TEXT}>${s.rationale}</p>` : ""}
                   <div class="grid2">
                     <div class="field"><label for="p-name-${i}">Name</label><input id="p-name-${i}" name="name" value="${s.name}" required maxlength="80" /></div>
                     <div class="field"><label for="p-price-${i}">Price per month (${currency})</label><input id="p-price-${i}" name="monthly_price" type="number" min="1" step="0.01" value="${money(s.monthlyPrice)}" required /></div>

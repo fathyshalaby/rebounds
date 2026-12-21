@@ -231,6 +231,7 @@ describe("Stripe helpers", () => {
       description: "",
       features: ["api"],
       monthly_price: 9,
+      ai_written: false,
     });
   });
 

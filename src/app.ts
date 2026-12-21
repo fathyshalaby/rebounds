@@ -46,16 +46,16 @@ import {
 } from "./pricing.js";
 import { createStripePlan } from "./stripe.js";
 import { inAppOfferSchema, suggestInAppOffer } from "./offers.js";
-import { browserSetup, clientIp, isThrowawayEmail, isWorkEmail, networkOf } from "./clues.js";
+import { browserSetup, clientIp, networkOf } from "./clues.js";
 import type { Config } from "./config.js";
 import type { Sql } from "./db.js";
+import { emailClues, IMPORT_BATCH, importSchema, parseAccountList, UPLOAD_MAX, type AccountList, type ImportAccount } from "./import.js";
+import { privacyPackHtml } from "./privacy-pack.js";
 import {
-  emailRoot,
   fingerprint,
   forgetSchema,
   groupUpdateSchema,
   GROUP_STATUSES,
-  maskEmail,
   paidSchema,
   signupSchema,
   usageSchema,
@@ -63,6 +63,7 @@ import {
 } from "./signals.js";
 import {
   forgetAccount,
+  importAccounts,
   keepApart,
   listGroups,
   purgeExpired,
@@ -71,6 +72,7 @@ import {
   recordSignup,
   totals,
   updateGroup,
+  type ImportCounts,
   type ProductId,
 } from "./store.js";
 import {
@@ -150,6 +152,14 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
     }
   };
 
+  const bringIn = (productId: ProductId, accounts: ImportAccount[], existing: boolean) =>
+    importAccounts(
+      sql,
+      productId,
+      accounts.map((a) => ({ accountId: a.account_id, ...emailClues(config.secret, a.email) })),
+      existing,
+    );
+
   app.get("/", (c) => c.redirect("/admin"));
   app.get("/health", async (c) => {
     try {
@@ -173,7 +183,10 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
   // read them.
   const pub = new Hono();
   pub.use("*", cors({ origin: "*", allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["Content-Type"] }));
-  pub.use("*", bodyLimit({ maxSize: 8 * 1024, onError: (c) => c.json({ error: "Request too large." }, 413) }));
+  const tooLarge = (c: Context) => c.json({ error: "Request too large." }, 413);
+  const small = bodyLimit({ maxSize: 8 * 1024, onError: tooLarge });
+  const batch = bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge });
+  pub.use("*", (c, next) => (c.req.path.endsWith("/import") ? batch(c, next) : small(c, next)));
 
   pub.post("/signup", async (c) => {
     const parsed = signupSchema.safeParse(await body(c));
@@ -182,22 +195,17 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
     const product = await resolvePublicKey(sql, config, key).catch(() => undefined);
     if (product === undefined) return fail(c, "signup", "key lookup failed");
     if (!product) return c.json({ error: "Unknown key." }, 404);
-    const root = email ? emailRoot(email) : null;
     // The address and the browser settings are cut down, then fingerprinted: neither is kept.
     const network = networkOf(clientIp(c.req.raw.headers, socketAddress(c), config.trustProxy));
     const settings = browserSetup(c.req.header("user-agent"), setup);
-    const masked = (email ? maskEmail(email) : null) ?? "hidden";
     try {
       await recordSignup(sql, {
         productId: product.productId,
         accountId: account_id,
         deviceHash: fingerprint(config.secret, "device", device),
-        emailHash: root ? fingerprint(config.secret, "email", root) : null,
-        emailMasked: masked,
+        ...emailClues(config.secret, email),
         networkHash: network ? fingerprint(config.secret, "network", network) : null,
         setupHash: settings ? fingerprint(config.secret, "setup", settings) : null,
-        throwaway: isThrowawayEmail(email),
-        workDomain: email && isWorkEmail(email) ? (masked.split("@")[1] ?? null) : null,
       });
       return c.json({ ok: true });
     } catch (error) {
@@ -262,6 +270,27 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
       return c.json({ ok: true, in_group: result === "converted" });
     } catch (error) {
       return fail(c, "paid", error);
+    }
+  });
+  // Accounts from your own system, by account id and email: people who already use your
+  // product, or new sign-ups your server reports itself.
+  pub.post("/import", async (c) => {
+    const product = await serverProduct(c);
+    if (product === "error") return fail(c, "import", "key lookup failed");
+    if (!product) return c.json({ error: "A valid server key is required." }, 401);
+    const parsed = importSchema.safeParse(await body(c));
+    if (!parsed.success) {
+      return c.json(
+        {
+          error: `Send "existing" (true or false) and 1 to ${IMPORT_BATCH} "accounts", each with an account_id and, if you have it, an email. Nothing else is accepted.`,
+        },
+        400,
+      );
+    }
+    try {
+      return c.json({ ok: true, ...(await bringIn(product.productId, parsed.data.accounts, parsed.data.existing)) });
+    } catch (error) {
+      return fail(c, "import", error);
     }
   });
   // A deletion request for one account, from your own server.
@@ -333,7 +362,8 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
   const productIdOf = (choice: string | undefined): ProductId | undefined =>
     choice === undefined ? undefined : choice === "main" ? null : choice;
 
-  admin.get("/", async (c) => {
+  type Upload = { problem: string } | { counts: ImportCounts; list: AccountList };
+  const showAdmin = async (c: Context<AdminEnv>, upload: Upload | null = null, code: 200 | 400 | 413 = 200) => {
     const status = c.req.query("status");
     const filter = GROUP_STATUSES.includes(status as GroupStatus) ? (status as GroupStatus) : undefined;
     const products = await listProducts(sql);
@@ -356,7 +386,51 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
         live,
         saved: c.req.query("saved") === "1",
         forgotten: forgotten === undefined ? null : Number(forgotten) || 0,
+        upload,
       }),
+      code,
+    );
+  };
+  admin.get("/", (c) => showAdmin(c));
+
+  admin.post(
+    "/import",
+    bodyLimit({ maxSize: 20 * 1024 * 1024, onError: (c) => c.text("That file is over 20 MB. Send only the account id and email columns.", 413) }),
+    async (c) => {
+      if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
+      const form = await c.req.parseBody();
+      const choice = productChoice(form.product ?? "main", await listProducts(sql));
+      if (choice === undefined) return c.text("That product no longer exists.", 400);
+      if (!(form.list instanceof File) || form.list.size === 0) return showAdmin(c, { problem: "Choose a file first." }, 400);
+      const list = parseAccountList(await form.list.text());
+      if (list.problem) return showAdmin(c, { problem: list.problem }, 400);
+      if (list.accounts.length > UPLOAD_MAX) {
+        return showAdmin(c, { problem: `That's more than ${UPLOAD_MAX.toLocaleString("en-US")} accounts. Split the list, or send it from your server.` }, 400);
+      }
+      const counts: ImportCounts = { added: 0, known: 0, linked: 0 };
+      for (let i = 0; i < list.accounts.length; i += IMPORT_BATCH) {
+        const part = await bringIn(productIdOf(choice) ?? null, list.accounts.slice(i, i + IMPORT_BATCH), true);
+        counts.added += part.added;
+        counts.known += part.known;
+        counts.linked += part.linked;
+      }
+      return showAdmin(c, { counts, list });
+    },
+  );
+
+  // Your data-protection paperwork, filled in as far as Rebound can.
+  admin.get("/privacy-documents", async (c) => {
+    if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
+    const settings = await getSettings(sql);
+    return c.body(
+      privacyPackHtml({
+        company: settings.company,
+        product: settings.productName,
+        retentionMonths: config.retentionMonths,
+        aiHost: aiReady ? new URL(config.aiUrl).host : null,
+      }),
+      200,
+      { "Content-Type": "application/msword", "Content-Disposition": 'attachment; filename="rebound-privacy-documents.doc"' },
     );
   });
 
@@ -660,6 +734,7 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
       description: one(form.description) ?? "",
       features,
       monthly_price: Number(one(form.monthly_price)),
+      ai_written: one(form.ai_written) === "on",
     });
     if (typeof token !== "string" || !UUID.test(token) || !parsed.success) {
       return c.text("That plan isn't valid: it needs a name, at least one feature and a price of 1 or more.", 400);

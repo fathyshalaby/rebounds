@@ -61,16 +61,42 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
   return sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(${SIGNUP_LOCK})`;
 
+    const device = input.deviceHash;
+    const network = input.networkHash ?? null;
+    const setup = input.setupHash ?? null;
+    const domain = input.workDomain ?? null;
+
     const [known] = await tx`
       update signups set last_seen_at = now()
       where account_id = ${input.accountId} and product_id is not distinct from ${product}::uuid
-      returning id, group_id, created_at, email_hash`;
+      returning id, group_id, created_at, email_hash, device_hash, imported_at,
+                created_at < now() - interval '7 days' as settled`;
     if (known) {
-      const groupId = known.group_id as string | null;
+      const id = known.id as string;
+      let groupId = known.group_id as string | null;
+      if (known.device_hash === null && (known.imported_at !== null || known.settled)) {
+        // An existing user's first visit since their account was sent. If another account already
+        // uses this browser, both are in use, so the browser doesn't link them.
+        const [other] = await tx`
+          select 1 from signups
+          where device_hash = ${device} and id <> ${id} and product_id is not distinct from ${product}::uuid limit 1`;
+        await tx`update signups set device_hash = ${device} where id = ${id}`;
+        if (other) {
+          await tx`
+            update signups set kept_apart = 'in_use_together', kept_apart_at = now()
+            where id = ${id} and kept_apart is null`;
+        }
+      } else if (known.device_hash === null) {
+        // A new account your server reported a moment before its browser did.
+        await tx`
+          update signups set device_hash = ${device}, network_hash = ${network}, setup_hash = ${setup}
+          where id = ${id}`;
+        groupId = (await linkSignup(tx, id, domain)) ?? groupId;
+      }
       if (groupId) {
         const split = await tx`
           update signups n set kept_apart = 'in_use_together', kept_apart_at = now()
-          where n.group_id = ${groupId} and n.id <> ${known.id as string} and n.kept_apart is null
+          where n.group_id = ${groupId} and n.id <> ${id} and n.kept_apart is null
             and n.created_at > ${known.created_at as Date} and n.created_at < now() - interval '7 days'
             and not exists (
               select 1 from signups o
@@ -83,76 +109,168 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
       return "known" as const;
     }
 
-    const network = input.networkHash ?? null;
-    const setup = input.setupHash ?? null;
-    const throwaway = input.throwaway ?? false;
-    const domain = input.workDomain ?? null;
-    let match: string | null = null;
-    if (network) {
-      const [busy] = await tx`
-        select count(*)::int as n from signups
-        where network_hash = ${network} and created_at > now() - interval '30 days'
-          and product_id is not distinct from ${product}::uuid`;
-      if ((busy?.n as number) < BUSY_NETWORK) {
-        const [m] = await tx`
-          select id from signups m
-          where m.network_hash = ${network} and m.kept_apart is null and m.product_id is not distinct from ${product}::uuid and m.device_hash <> ${input.deviceHash}
-            and m.created_at > now() - interval '60 days'
-            and ((${setup}::text is not null and m.setup_hash = ${setup}) or (${throwaway} and m.email_throwaway))
-            and (${domain}::text is null or (
-              split_part(m.email_masked, '@', 2) <> ${domain}
-              and not exists (
-                select 1 from signups c
-                where m.group_id is not null and c.group_id = m.group_id and split_part(c.email_masked, '@', 2) = ${domain})))
-          order by m.created_at desc limit 1`;
-        match = (m?.id as string | undefined) ?? null;
-      }
-    }
-
     const [signup] = await tx`
-      insert into signups (product_id, account_id, device_hash, email_hash, email_masked, network_hash, setup_hash, email_throwaway, matched_signup)
-      values (${product}::uuid, ${input.accountId}, ${input.deviceHash}, ${input.emailHash}, ${input.emailMasked},
-              ${network}, ${setup}, ${throwaway}, ${match})
+      insert into signups (product_id, account_id, device_hash, email_hash, email_masked, network_hash, setup_hash, email_throwaway)
+      values (${product}::uuid, ${input.accountId}, ${device}, ${input.emailHash}, ${input.emailMasked},
+              ${network}, ${setup}, ${input.throwaway ?? false})
       returning id`;
-    const signupId = signup!.id as string;
+    return (await linkSignup(tx, signup!.id as string, domain)) ? "linked" : "new";
+  });
+}
 
-    const matches = await tx`
-      select id, group_id from signups m
-      where m.id <> ${signupId} and m.kept_apart is distinct from 'owner' and m.product_id is not distinct from ${product}::uuid
-        and ((${input.emailHash}::text is not null and m.email_hash = ${input.emailHash})
-             or (m.kept_apart is null and (m.device_hash = ${input.deviceHash} or m.id = ${match}::uuid)))
-      order by m.created_at`;
-    if (matches.length === 0) return "new" as const;
+export type ImportedAccount = Pick<SignupInput, "accountId" | "emailHash" | "emailMasked" | "throwaway" | "workDomain">;
+export type ImportCounts = { added: number; known: number; linked: number };
 
-    const groupIds = [...new Set(matches.map((m) => m.group_id as string | null).filter((id) => id !== null))];
-    let target = groupIds[0];
-    if (!target) target = await newGroup(tx, product);
+/**
+ * Accounts your own system sent, without a browser. `existing` marks people who already use
+ * your product. Sending an account again changes nothing, except that a missing email is
+ * filled in; it does not prolong how long the record is kept.
+ */
+export async function importAccounts(
+  sql: Sql,
+  productId: ProductId,
+  accounts: ImportedAccount[],
+  existing: boolean,
+): Promise<ImportCounts> {
+  return sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(${SIGNUP_LOCK})`;
+    const counts: ImportCounts = { added: 0, known: 0, linked: 0 };
+    // An account listed twice counts once, with its email if either line has one.
+    const byId = new Map<string, ImportedAccount>();
+    for (const a of accounts) if (!byId.get(a.accountId)?.emailHash) byId.set(a.accountId, a);
+    const list = [...byId.values()];
+    counts.known = accounts.length - list.length;
+    if (list.length === 0) return counts;
 
-    for (const other of groupIds.slice(1)) {
-      const [a, b] = await tx`select id, status, feature_usage from groups where id in (${target}, ${other})`;
-      const keep = a?.id === target ? a : b;
-      const gone = a?.id === target ? b : a;
-      const status =
-        STATUS_RANK[gone!.status as GroupStatus] > STATUS_RANK[keep!.status as GroupStatus] ? gone!.status : keep!.status;
-      // An explanation that advised no offer for either side still holds for the whole group.
-      await tx`
-        update offers set live = false, updated_at = now()
-        where group_id = ${target} and live
-          and exists (select 1 from diagnoses d where d.group_id = ${other} and d.offer_type in ('throttle', 'do nothing'))`;
-      await tx`update signups set group_id = ${target} where group_id = ${other}`;
-      await tx`
-        update groups set status = ${status as string}, feature_usage = ${tx.json(
-          mergeUsage(keep!.feature_usage as Usage, gone!.feature_usage as Usage),
-        )}
-        where id = ${target}`;
-      await tx`delete from groups where id = ${other}`;
+    const mailboxes = list.map((a) => a.emailHash).filter((h) => h !== null);
+    const taken = new Set(
+      mailboxes.length === 0
+        ? []
+        : (
+            await tx`
+              select distinct email_hash from signups
+              where email_hash in ${tx(mailboxes)} and product_id is not distinct from ${productId}::uuid`
+          ).map((r) => r.email_hash as string),
+    );
+    const here = new Map(
+      (
+        await tx`
+          select id, account_id, email_hash from signups
+          where account_id in ${tx(list.map((a) => a.accountId))} and product_id is not distinct from ${productId}::uuid`
+      ).map((r) => [r.account_id as string, r]),
+    );
+    const fresh = list.filter((a) => !here.has(a.accountId));
+    const ids = new Map<string, string>();
+    if (fresh.length > 0) {
+      const importedAt = existing ? new Date() : null;
+      const rows = fresh.map((a) => ({
+        product_id: productId,
+        account_id: a.accountId,
+        email_hash: a.emailHash,
+        email_masked: a.emailMasked,
+        email_throwaway: a.throwaway ?? false,
+        imported_at: importedAt,
+      }));
+      for (const r of await tx`insert into signups ${tx(rows)} returning id, account_id`) ids.set(r.account_id as string, r.id as string);
+      counts.added = fresh.length;
     }
 
-    const loose = matches.filter((m) => m.group_id === null).map((m) => m.id as string);
-    await tx`update signups set group_id = ${target} where id in ${tx([signupId, ...loose])}`;
-    await tx`update groups set updated_at = now() where id = ${target}`;
-    return "linked" as const;
+    for (const a of list) {
+      const known = here.get(a.accountId);
+      if (known) {
+        counts.known++;
+        if (known.email_hash !== null || a.emailHash === null) continue;
+        await tx`
+          update signups set email_hash = ${a.emailHash}, email_masked = ${a.emailMasked}, email_throwaway = ${a.throwaway ?? false}
+          where id = ${known.id as string}`;
+      }
+      // Without a browser, only a mailbox seen before can link an account.
+      if (a.emailHash === null) continue;
+      if (!taken.has(a.emailHash)) taken.add(a.emailHash);
+      else if (await linkSignup(tx, (known?.id as string | undefined) ?? ids.get(a.accountId)!, a.workDomain ?? null)) counts.linked++;
+    }
+    return counts;
   });
+}
+
+/**
+ * Finds the accounts one sign-up belongs with and groups them; returns the group, or null
+ * when it matches none. Every way an account can arrive uses these rules. The caller holds
+ * the sign-up lock.
+ */
+async function linkSignup(tx: Tx, signupId: string, domain: string | null): Promise<string | null> {
+  const [s] = await tx`
+    select product_id, device_hash, email_hash, network_hash, setup_hash, email_throwaway, kept_apart, group_id
+    from signups where id = ${signupId}`;
+  if (!s || s.kept_apart === "owner") return null;
+  const product = s.product_id as ProductId;
+  const device = s.device_hash as string | null;
+  const network = s.network_hash as string | null;
+  const setup = s.setup_hash as string | null;
+  const email = s.email_hash as string | null;
+  const open = s.kept_apart === null;
+
+  let match: string | null = null;
+  if (network && open) {
+    const [busy] = await tx`
+      select count(*)::int as n from signups
+      where network_hash = ${network} and id <> ${signupId} and created_at > now() - interval '30 days'
+        and product_id is not distinct from ${product}::uuid`;
+    if ((busy?.n as number) < BUSY_NETWORK) {
+      const [m] = await tx`
+        select id from signups m
+        where m.network_hash = ${network} and m.id <> ${signupId} and m.kept_apart is null
+          and m.product_id is not distinct from ${product}::uuid and m.device_hash <> ${device}
+          and m.created_at > now() - interval '60 days'
+          and ((${setup}::text is not null and m.setup_hash = ${setup}) or (${s.email_throwaway as boolean} and m.email_throwaway))
+          and (${domain}::text is null or (
+            split_part(m.email_masked, '@', 2) <> ${domain}
+            and not exists (
+              select 1 from signups c
+              where m.group_id is not null and c.group_id = m.group_id and split_part(c.email_masked, '@', 2) = ${domain})))
+        order by m.created_at desc limit 1`;
+      match = (m?.id as string | undefined) ?? null;
+      if (match) await tx`update signups set matched_signup = ${match} where id = ${signupId}`;
+    }
+  }
+
+  const matches = await tx`
+    select id, group_id from signups m
+    where m.id <> ${signupId} and m.kept_apart is distinct from 'owner' and m.product_id is not distinct from ${product}::uuid
+      and ((${email}::text is not null and m.email_hash = ${email})
+           or (${open} and m.kept_apart is null and (m.device_hash = ${device} or m.id = ${match}::uuid)))
+    order by m.created_at`;
+  if (matches.length === 0) return null;
+
+  // The account's own group counts too: it may already have one when a clue arrives later.
+  const own = s.group_id as string | null;
+  const groupIds = [...new Set([...matches.map((m) => m.group_id as string | null), own].filter((id) => id !== null))];
+  const target = groupIds[0] ?? (await newGroup(tx, product));
+
+  for (const other of groupIds.slice(1)) {
+    const [a, b] = await tx`select id, status, feature_usage from groups where id in (${target}, ${other})`;
+    const keep = a?.id === target ? a : b;
+    const gone = a?.id === target ? b : a;
+    const status =
+      STATUS_RANK[gone!.status as GroupStatus] > STATUS_RANK[keep!.status as GroupStatus] ? gone!.status : keep!.status;
+    // An explanation that advised no offer for either side still holds for the whole group.
+    await tx`
+      update offers set live = false, updated_at = now()
+      where group_id = ${target} and live
+        and exists (select 1 from diagnoses d where d.group_id = ${other} and d.offer_type in ('throttle', 'do nothing'))`;
+    await tx`update signups set group_id = ${target} where group_id = ${other}`;
+    await tx`
+      update groups set status = ${status as string}, feature_usage = ${tx.json(
+        mergeUsage(keep!.feature_usage as Usage, gone!.feature_usage as Usage),
+      )}
+      where id = ${target}`;
+    await tx`delete from groups where id = ${other}`;
+  }
+
+  const loose = matches.filter((m) => m.group_id === null).map((m) => m.id as string);
+  await tx`update signups set group_id = ${target} where id in ${tx([signupId, ...loose])}`;
+  await tx`update groups set updated_at = now() where id = ${target}`;
+  return target;
 }
 
 async function newGroup(tx: Tx, productId: ProductId): Promise<string> {
@@ -186,7 +304,7 @@ export async function regroup(tx: Tx, groupId: string): Promise<void> {
       if (a.id === b.id) continue;
       const mailbox = a.email_hash !== null && a.email_hash === b.email_hash;
       const open = a.kept_apart === null && b.kept_apart === null;
-      const near = a.device_hash === b.device_hash || a.matched_signup === b.id || b.matched_signup === a.id;
+      const near = (a.device_hash !== null && a.device_hash === b.device_hash) || a.matched_signup === b.id || b.matched_signup === a.id;
       if (mailbox || (open && near)) parent.set(find(a.id as string), find(b.id as string));
     }
   }
@@ -238,7 +356,7 @@ async function removeSignups(tx: Tx, ids: string[]): Promise<number> {
       delete from signups where id in ${tx(ids.slice(i, i + BATCH))} returning group_id, device_hash`;
     removed += gone.length;
     for (const row of gone) if (row.group_id) groups.add(row.group_id as string);
-    const devices = [...new Set(gone.map((row) => row.device_hash as string))];
+    const devices = [...new Set(gone.map((row) => row.device_hash as string | null).filter((d) => d !== null))];
     if (devices.length > 0) {
       await tx`
         delete from offer_events e using groups g
@@ -366,7 +484,8 @@ type MemberRow = {
   id: string;
   account_id: string;
   email_masked: string;
-  device_hash: string;
+  /** Empty until the account's first visit, when your server sent it. */
+  device_hash: string | null;
   email_hash: string | null;
   matched_signup: string | null;
   kept_apart: string | null;
@@ -381,7 +500,8 @@ export function linkReasons(rows: MemberRow[]): Map<string, LinkReason[]> {
   for (const s of rows) {
     const others = rows.filter((o) => o.id !== s.id);
     const reasons: LinkReason[] = [];
-    if (s.kept_apart === null && others.some((o) => o.kept_apart === null && o.device_hash === s.device_hash)) reasons.push("same browser");
+    if (s.kept_apart === null && s.device_hash !== null && others.some((o) => o.kept_apart === null && o.device_hash === s.device_hash))
+      reasons.push("same browser");
     if (s.email_hash !== null && others.some((o) => o.email_hash === s.email_hash)) reasons.push("same mailbox");
     if (s.kept_apart === null && others.some((o) => o.kept_apart === null && (o.matched_signup === s.id || s.matched_signup === o.id)))
       reasons.push("same network and setup");

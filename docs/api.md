@@ -19,6 +19,7 @@ Each product has its own public and server key: the keys in your settings are th
 | [`POST /api/public/signup`](#post-apipublicsignup) | public | browser or server |
 | [`POST /api/public/usage`](#post-apipublicusage) | public | browser |
 | [`POST /api/public/paid`](#post-apipublicpaid) | server | your server only |
+| [`POST /api/public/import`](#post-apipublicimport) | server | your server only |
 | [`GET /api/groups`](#get-apigroups) | server | your server only |
 | [`POST /api/public/forget`](#post-apipublicforget) | server | your server only |
 | [`POST /api/purge`](#post-apipurge) | server | your scheduler |
@@ -28,7 +29,7 @@ Each product has its own public and server key: the keys in your settings are th
 | `GET /health` | none | your monitoring |
 | `GET /admin` | your name and password | people |
 
-Endpoints under `/api/public` accept calls from any website (CORS `*`) and refuse bodies over 8 KB.
+Endpoints under `/api/public` accept calls from any website (CORS `*`) and refuse bodies over 8 KB (1 MB for `/import`).
 
 ### `POST /api/public/signup`
 
@@ -90,6 +91,17 @@ Replies:
 - `404` when no sign-up has this `account_id`.
 
 Calling it again keeps the first payment date and updates the amount if you send one.
+
+### `POST /api/public/import`
+
+Accounts from your own system, without a browser. See [Accounts from your own system](integrate.md#accounts-from-your-own-system).
+
+| Field | Rules |
+|---|---|
+| `existing` | `true` for people who already use your product, `false` for new sign-ups. |
+| `accounts` | 1 to 500 objects with `account_id` (1 to 200 characters) and, optionally, `email` (up to 320). Any other field is refused with `400`. |
+
+Reply: `200 {"ok": true, "added": 480, "known": 20, "linked": 35}`. `known` were here already; `linked` belong with another account.
 
 ### `GET /api/groups`
 

@@ -181,6 +181,8 @@ export const createPlanSchema = z.object({
   description: z.string().trim().max(500).default(""),
   features: z.array(featureSchema).min(1).max(20),
   monthly_price: z.number().min(1, "The price must be at least 1.").max(100_000),
+  /** The name and price came from the AI, even if a person changed them. */
+  ai_written: z.boolean().default(false),
 });
 
 export type CreatePlanInput = z.infer<typeof createPlanSchema>;
