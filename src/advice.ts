@@ -195,10 +195,15 @@ export async function saveOffer(
 
 export type OfferCopy = { headline: string; body: string; price: number; period: OfferPeriod; cta: string; checkout_url: string };
 
+/** True when a running price test keeps this group for comparison, so it sees no offer. */
+const heldBack = (sql: Sql, groupId: ReturnType<Sql>) => sql`exists (
+  select 1 from experiment_groups eg join experiments e on e.id = eg.experiment_id
+  where eg.group_id = ${groupId} and eg.variant = 'control' and e.status = 'running')`;
+
 /**
  * The live offer for one browser, if its group may see one: the group isn't marked real
- * shared use or converted, nobody in it (or on this browser) pays, and the explanation
- * doesn't say to leave it alone.
+ * shared use or converted, nobody in it (or on this browser) pays, the explanation
+ * doesn't say to leave it alone, and no running price test holds it back.
  */
 async function liveOffer(sql: Sql, productId: ProductId, deviceHash: string) {
   const [row] = await sql`
@@ -209,6 +214,7 @@ async function liveOffer(sql: Sql, productId: ProductId, deviceHash: string) {
     left join diagnoses d on d.group_id = g.id
     where s.device_hash = ${deviceHash} and s.product_id is not distinct from ${productId}::uuid
       and (d.offer_type is null or d.offer_type not in ('throttle', 'do nothing'))
+      and not ${heldBack(sql, sql`g.id`)}
       and not exists (select 1 from signups x where x.group_id = g.id and x.paid_at is not null)
       and not exists (
         select 1 from signups y
@@ -252,7 +258,9 @@ export async function offerCounts(sql: Sql, groupId: string): Promise<{ views: n
   return { views: (row?.views as number) ?? 0, accepts: (row?.accepts as number) ?? 0 };
 }
 
-/** Groups with a live offer, for the list. */
+/** Groups whose offer is being shown, for the list and the price tests. */
 export async function liveOfferGroups(sql: Sql): Promise<Set<string>> {
-  return new Set((await sql`select group_id from offers where live`).map((r) => r.group_id as string));
+  return new Set(
+    (await sql`select group_id from offers o where live and not ${heldBack(sql, sql`o.group_id`)}`).map((r) => r.group_id as string),
+  );
 }

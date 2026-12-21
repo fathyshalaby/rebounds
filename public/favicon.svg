@@ -1,37 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="64 94 272 272" role="img" aria-label="Boards, the Rebound mascot">
-<defs>
-    <radialGradient id="ball" cx="38%" cy="32%" r="75%">
-      <stop offset="0" stop-color="#ffab52"/>
-      <stop offset="0.55" stop-color="#f28a2e"/>
-      <stop offset="1" stop-color="#d4661a"/>
-    </radialGradient>
-    <clipPath id="inside"><circle cx="200" cy="230" r="128"/></clipPath>
-  </defs>
-
-  <!-- ball -->
-  <circle cx="200" cy="230" r="128" fill="url(#ball)"/>
-  <g clip-path="url(#inside)" fill="none" stroke="#102a43" stroke-width="7" stroke-linecap="round">
-    <path d="M72 230 H132"/>
-    <path d="M268 230 H328"/>
-    <path d="M200 102 V168"/>
-    <path d="M200 296 V358"/>
-    <path d="M262 118 C228 170 228 290 262 342"/>
-  </g>
-  <!-- the left seam is the Rebound arrow: it comes back around -->
-  <path d="M138 342 C104 292 104 176 150 128" fill="none" stroke="#102a43" stroke-width="7" stroke-linecap="round"/>
-  <path d="M120 128 L152 126 L150 160" fill="none" stroke="#3ddc97" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="200" cy="230" r="128" fill="none" stroke="#102a43" stroke-width="7"/>
-
-  <!-- face, eyes on the ball coming down -->
-  <g>
-    <ellipse cx="168" cy="214" rx="19" ry="23" fill="#ffffff" stroke="#102a43" stroke-width="5"/>
-    <ellipse cx="232" cy="214" rx="19" ry="23" fill="#ffffff" stroke="#102a43" stroke-width="5"/>
-    <circle cx="172" cy="204" r="9" fill="#102a43"/>
-    <circle cx="236" cy="204" r="9" fill="#102a43"/>
-    <circle cx="175" cy="201" r="3" fill="#ffffff"/>
-    <circle cx="239" cy="201" r="3" fill="#ffffff"/>
-    <path d="M178 266 C192 280 210 280 224 266" fill="none" stroke="#102a43" stroke-width="6" stroke-linecap="round"/>
-    <ellipse cx="146" cy="254" rx="11" ry="6" fill="#e8592a" opacity="0.45"/>
-    <ellipse cx="254" cy="254" rx="11" ry="6" fill="#e8592a" opacity="0.45"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Rebound">
+  <rect width="64" height="64" rx="14" fill="#102a43"/>
+  <circle cx="18" cy="20" r="5" fill="#e3f4ec" stroke="#0e7c5a" stroke-width="2"/>
+  <circle cx="18" cy="32" r="5" fill="#e3f4ec" stroke="#0e7c5a" stroke-width="2"/>
+  <circle cx="18" cy="44" r="5" fill="#e3f4ec" stroke="#0e7c5a" stroke-width="2"/>
+  <path d="M26 20 H34 V44 H26 M34 32 H44" fill="none" stroke="#d5dee8" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M40 27 L46 32 L40 37" fill="none" stroke="#d5dee8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="46" y="24" width="10" height="16" rx="3" fill="#0e7c5a"/>
 </svg>

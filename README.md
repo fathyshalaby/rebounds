@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-    <img src="assets/banner-light.svg" alt="Rebound: every missed shot is a second chance. Boards, a basketball mascot, reaches up for a ball bouncing off the rim." width="100%">
+    <img src="assets/banner-light.svg" alt="Rebound: turn repeat free sign-ups into new MRR. Three free accounts are linked into one group and become one paid plan." width="100%">
   </picture>
 </p>
 
@@ -23,8 +23,6 @@
 # Rebound
 
 Some people make account after account so they can keep using your product for free. **Rebound spots them** and groups the accounts that belong to one person or team. You see who they are and what they use, then decide what to do: offer them a plan that fits, or leave them alone.
-
-In basketball, a rebound is the second chance after a missed shot. A free sign-up that never pays is a miss. Rebound is how you get the ball back.
 
 This repository is the **open-source core**. You run it on your own server, your data stays there, and it's free under the GNU AGPL v3.
 
@@ -137,14 +135,6 @@ The [playbook](docs/README.md) has everything:
 [API](docs/api.md),
 [architecture](docs/architecture.md) and the
 [FAQ](docs/faq.md).
-
-## Meet Boards
-
-<img src="assets/boards.svg" alt="Boards, a cheerful basketball with its hands up" width="110" align="left">
-
-Boards is our mascot: a basketball with its hands up, always ready to grab the rebound. Rebounding is also called "crashing the boards", hence the name. You'll find Boards on the banner, in the docs and in [`assets/`](assets/), free to use when you write about Rebound.
-
-<br clear="left">
 
 ## Contributing
 

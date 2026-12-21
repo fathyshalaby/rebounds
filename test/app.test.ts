@@ -174,11 +174,10 @@ describe.skipIf(!TEST_DATABASE_URL)("Rebound core against Postgres", () => {
     expect((await app.request("/admin")).status).toBe(401);
   });
 
-  it("serves the admin brand images", async () => {
-    const boards = await app.request("/boards.svg");
-    expect(boards.headers.get("content-type")).toContain("image/svg+xml");
-    expect(await boards.text()).toContain("Boards, the Rebound mascot");
+  it("serves the admin brand image", async () => {
     const icon = await app.request("/favicon.svg");
     expect(icon.status).toBe(200);
+    expect(icon.headers.get("content-type")).toContain("image/svg+xml");
+    expect(await icon.text()).toContain("Rebound");
   });
 });

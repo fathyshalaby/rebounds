@@ -6,7 +6,7 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 
 ### Added
 
-- Branding and motion on the admin screen. `/` still sends people to `/admin`.
+- Branding and motion on the admin screen. `/` still sends people to `/admin`. The admin mark follows the wordmark on `main`, without the mascot.
 - Plan builder: the **Plans** page shows which features groups use and suggests up to three plans that fit them, priced from your standard plan. **Polish with AI** renames and reprices them with your own AI key, and **Create in Stripe** makes the product, monthly price and payment link with your own key (`REBOUND_STRIPE_KEY`). Pressing the button twice makes one plan.
 - Price tests: the **Price tests** page proposes tests from explained groups, keeps every third group as a comparison, counts payments reported after the start and shows the paid rate for each side. Each group's page says which side of a running test it is on.
 - Everything is now in the core; Rebound Cloud adds hosting, the AI included and support.
@@ -25,12 +25,20 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 
 - The playbook: full documentation in [`docs/`](docs/README.md), covering getting started, integration, how grouping works, self-hosting, configuration, upgrading, privacy, the API, architecture and an FAQ.
 - `npm run demo` loads 18 made-up sign-ups into a test install, so you can try the admin screen before adding the snippet.
-- A demo video, Boards the mascot, light and dark banners and a social preview image in `assets/`.
+- A demo video, light and dark banners and a social preview image in `assets/`.
 - Contributing guide, security policy, code of conduct, and issue and pull request templates.
 
 ### Fixed
 
+- Price tests: the comparison groups are now shown no offer while a test runs. They are chosen by chance rather than by order, "paying now" counts only the side shown the new plan, the page warns when that side has no offer switched on, and fewer than 30 groups a side is called too few to trust.
+- The snippet can wait for the visitor's permission: with `data-consent="wait"` nothing is stored or sent until `Rebound.consent(true)`.
+- A "throttle" recommendation now says that Rebound itself doesn't limit or block anyone.
 - `npm start`, `npm run dev` and `npm run migrate` now read `.env`, so running without Docker works as documented.
+- Plans in currencies without cents (yen, won and others) are created at the right price; before, Stripe was sent a hundred times the amount.
+- The daily clean-up works however many sign-ups have expired, and wipes network and browser-setup clues first.
+- Two colleagues on one company domain are no longer grouped through a third, personal address on the same network.
+- When a new sign-up joins two groups, an owner's "real shared use" decision and an explanation that advised no offer still hold, so no offer comes back.
+- A deletion request also removes that browser's offer views and accepts, and the daily clean-up removes views and accepts older than the retention period.
 
 ### Changed
 

@@ -26,7 +26,7 @@ Each product has its own public and server key: the keys in your settings are th
 | [`POST /api/public/offer-accepted`](#offers) | none | browser |
 | `GET /` | none | redirects to `/admin` |
 | `GET /rebound.js` | none | browser: the snippet |
-| `GET /boards.svg`, `/favicon.svg` | none | admin branding |
+| `GET /favicon.svg` | none | admin branding |
 | `GET /health` | none | your monitoring |
 | `GET /admin` | your name and password | people |
 

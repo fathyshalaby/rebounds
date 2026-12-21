@@ -96,7 +96,6 @@ import {
 } from "./team.js";
 
 const SNIPPET = readFileSync(new URL("../public/rebound.js", import.meta.url), "utf8");
-const BOARDS = readFileSync(new URL("../public/boards.svg", import.meta.url));
 const FAVICON = readFileSync(new URL("../public/favicon.svg", import.meta.url));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PUBLIC_FILE = {
@@ -156,7 +155,6 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
   };
 
   app.get("/", (c) => c.redirect("/admin"));
-  app.get("/boards.svg", (c) => c.body(BOARDS, 200, { "Content-Type": "image/svg+xml; charset=utf-8", ...PUBLIC_FILE }));
   app.get("/favicon.svg", (c) => c.body(FAVICON, 200, { "Content-Type": "image/svg+xml; charset=utf-8", ...PUBLIC_FILE }));
   app.get("/health", async (c) => {
     try {
@@ -714,9 +712,13 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
   admin.get("/experiments", async (c) => {
     if (!allowed(c.get("who"), "admin")) return refuse(c, "admin");
     const { products, product, productId } = await oneProduct(c.req.query("product"));
-    const [{ settings, proposals }, experiments] = await Promise.all([proposalsFor(productId), listExperiments(sql, productId)]);
+    const [{ settings, proposals }, experiments, live] = await Promise.all([
+      proposalsFor(productId),
+      listExperiments(sql, productId),
+      liveOfferGroups(sql),
+    ]);
     return c.html(
-      experimentsPage({ who: c.get("who"), products, product, proposals, experiments, currency: settings.currency, started: c.req.query("started") === "1" }),
+      experimentsPage({ who: c.get("who"), products, product, proposals, experiments, live, currency: settings.currency, started: c.req.query("started") === "1" }),
     );
   });
   admin.post("/experiments", async (c) => {

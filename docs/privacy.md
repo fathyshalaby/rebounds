@@ -43,7 +43,7 @@ Only when you press **Explain**, and only if you set `REBOUND_AI_KEY`: the group
 
 ## Offers
 
-`offer_events` counts views and accepts per group, browser fingerprint and day. An offer's answer to the browser holds only its copy and checkout link.
+`offer_events` counts views and accepts per group, browser fingerprint and day, for the retention period. A deletion request removes them for that browser unless another account in the same product still uses it. An offer's answer to the browser holds only its copy and checkout link.
 
 ## What the person signing up can see
 
@@ -82,4 +82,4 @@ Rebound helps you stop repeated free trials. Many teams describe it in their pri
 
 > To prevent abuse of our free plan, we keep a one-way fingerprint of your email address, of a random identifier stored in your browser and, for 30 days, of your network and browser settings, and compare them with other sign-ups. We don't keep your email address or IP address for this purpose, and we don't share this data with anyone.
 
-The browser id is kept in local storage for this one purpose. Whether you need consent for that depends on where you and your users are; ask your adviser.
+The browser id is kept in local storage for this one purpose. Whether you need consent for that depends on where you and your users are; ask your adviser. If you do, the snippet can [wait for it](integrate.md#waiting-for-permission).

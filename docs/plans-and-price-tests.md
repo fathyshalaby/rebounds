@@ -66,7 +66,7 @@ flowchart LR
 | Credit pack for bursty demand | groups the explanation says need a usage-based plan | 75% of your monthly price, once |
 | Single-feature tier | groups that use one feature | 30% of your monthly price |
 
-**Start this test** puts every covered group in the test. Two of every three are shown the new plan; every third is kept as the comparison and shown nothing new. The test lists its groups and which side each is on, and each group's page says it too: "Show this group the Starter plan" or "Kept for comparison". Show the new plan with an [offer](ai-and-offers.md#offers-inside-your-product) on the group page, so you stay in charge of what each group sees.
+**Start this test** puts every covered group in the test. A third, chosen by chance, are kept as the comparison; Rebound shows them no offer until the test ends, even one you had switched on. The rest are meant to see the new plan. The test lists its groups and which side each is on, and each group's page says it too: "Show this group the Starter plan" or "Kept for comparison". Show the new plan with an [offer](ai-and-offers.md#offers-inside-your-product) on the group page, so you stay in charge of what each group sees. The test page tells you how many of those groups have no offer switched on yet.
 
 A group is in one running test at a time. It is left out of new suggestions until its test ends.
 
@@ -76,9 +76,9 @@ A group counts as paid when one of its accounts is reported through [`/api/publi
 
 - how many groups paid out of how many,
 - the paid rate, and the difference between the two,
-- what the paying accounts pay each month, from the `amount` you report.
+- what the paying accounts shown the new plan pay each month, from the `amount` you report.
 
-With fewer than ten groups the page says to treat the result as a hint. A test needs three or more groups to have a comparison at all.
+With fewer than 30 groups on either side the page says the result is too little to trust: a difference can easily be luck. A test needs three or more groups to have a comparison at all.
 
 **End the test** freezes the result. **Delete** removes the test and its list of groups; the groups and their payments are not touched.
 
