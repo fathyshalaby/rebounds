@@ -2,7 +2,7 @@
 
 ### Why "Rebound"?
 
-In basketball, a rebound is the second chance after a missed shot. A free sign-up that never pays looks like a miss; Rebound helps you grab the second chance by spotting the people who keep coming back and offering them something that fits. Our mascot is called Boards because rebounding is also called "crashing the boards".
+People who keep coming back to your product for free are already interested in it. Rebound wins that interest back as revenue: it spots them and helps you offer them something that fits.
 
 ### Does it block people from signing up?
 

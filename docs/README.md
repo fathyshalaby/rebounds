@@ -1,5 +1,3 @@
-<p align="center"><img src="../assets/boards.svg" alt="Boards, the Rebound mascot" width="120"></p>
-
 # The Rebound playbook
 
 Every page you need to run the open-source core, from the first sign-up to a server in production.
