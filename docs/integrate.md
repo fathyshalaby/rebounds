@@ -65,7 +65,7 @@ If you need the visitor's permission before storing anything in their browser, a
 Rebound.consent(true); // or false
 ```
 
-Until you pass `true`, nothing is stored or sent: `Rebound.signup(...)` calls wait, `offer()` returns `null` and `deviceId()` returns `null`. `false` drops the waiting sign-ups and forgets the browser. Pass the answer on every page, from your own consent tool: the snippet doesn't remember it.
+Until you pass `true`, nothing is stored or sent: `Rebound.signup(...)` resolves to `null` straight away and is sent if they agree on that page, `offer()` resolves to `null` and `deviceId()` returns `null`. `false` drops those sign-ups and forgets the browser. Pass the answer on every page, from your own consent tool: the snippet doesn't remember it.
 
 ## 2. Track features (optional)
 

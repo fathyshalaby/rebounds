@@ -47,6 +47,14 @@ function load(attributes: Record<string, string> = {}) {
   return { api: window.Rebound!, stored, sent };
 }
 
+/** What a promise settles to, or "still waiting" if a page awaiting it would hang. */
+function settled(promise: Promise<unknown>) {
+  return Promise.race([
+    promise,
+    new Promise((resolve) => setTimeout(() => resolve("still waiting"), 20)),
+  ]);
+}
+
 describe("waiting for the visitor's permission", () => {
   it("works straight away unless the page asks it to wait", async () => {
     const page = load();
@@ -57,7 +65,8 @@ describe("waiting for the visitor's permission", () => {
 
   it("stores and sends nothing until permission is given, then reports the sign-up", async () => {
     const page = load({ "data-consent": "wait" });
-    const waiting = page.api.signup("u1", "sam@example.com");
+    // The page's own sign-up code must not hang while the visitor decides.
+    expect(await settled(page.api.signup("u1", "sam@example.com"))).toBeNull();
     await page.api.track("exports");
     expect(await page.api.offer()).toBeNull();
     await page.api.accepted();
@@ -65,7 +74,6 @@ describe("waiting for the visitor's permission", () => {
     expect(page.stored.size).toBe(0);
 
     page.api.consent(true);
-    await waiting;
     expect(page.sent).toHaveLength(1);
     expect(page.sent[0]!.url).toContain("/api/public/signup");
     expect(page.sent[0]!.body).toMatchObject({ account_id: "u1", email: "sam@example.com" });
@@ -74,10 +82,10 @@ describe("waiting for the visitor's permission", () => {
 
   it("drops the waiting sign-up and forgets the browser when permission is refused", async () => {
     const page = load({ "data-consent": "wait" });
-    const waiting = page.api.signup("u1");
+    await settled(page.api.signup("u1"));
     page.stored.set("rebound_device", "from-an-earlier-visit");
     page.api.consent(false);
-    expect(await waiting).toBeNull();
+    expect(await settled(page.api.signup("u2"))).toBeNull();
     expect(page.stored.size).toBe(0);
     page.api.consent(true);
     expect(page.sent).toHaveLength(0);

@@ -6,7 +6,8 @@
  *   Rebound.offer()                   where you show an upgrade prompt; resolves to an offer or null
  *   Rebound.accepted()                when they click the offer
  *   Rebound.consent(true or false)    with data-consent="wait" on the tag: nothing is stored or
- *                                     sent until you pass true on that page
+ *                                     sent until you pass true on that page. signup() answers
+ *                                     null meanwhile, and is sent when you pass true
  * Stores one random id in the browser's local storage. With a sign-up it also sends the time
  * zone, language and screen size, which Rebound fingerprints and wipes after 30 days.
  * Every call fails quietly: Rebound never breaks your page.
@@ -18,7 +19,8 @@
   var base = new URL(script.src).origin + "/api/public";
   var tracked = {};
   var allowed = script.getAttribute("data-consent") !== "wait";
-  // Sign-ups reported while waiting for permission, sent or dropped once the visitor answers.
+  var refused = false;
+  // Sign-ups reported before the visitor answered, sent or dropped once they do.
   var waiting = [];
 
   function deviceId() {
@@ -77,22 +79,24 @@
     deviceId: deviceId,
     consent: function (yes) {
       allowed = yes === true;
+      refused = !allowed;
       var held = waiting;
       waiting = [];
       if (!allowed) {
         try {
           localStorage.removeItem("rebound_device");
         } catch (e) {}
+        return;
       }
       held.forEach(function (item) {
-        item.resolve(allowed ? sendSignup(item.accountId, item.email) : null);
+        sendSignup(item.accountId, item.email);
       });
     },
     signup: function (accountId, email) {
       if (allowed) return sendSignup(accountId, email);
-      return new Promise(function (resolve) {
-        waiting.push({ accountId: accountId, email: email, resolve: resolve });
-      });
+      // Never leave the page waiting: keep the sign-up, to send if they agree.
+      if (!refused) waiting.push({ accountId: accountId, email: email });
+      return Promise.resolve(null);
     },
     track: function (feature) {
       var name = String(feature || "")
