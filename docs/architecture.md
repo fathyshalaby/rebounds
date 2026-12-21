@@ -46,6 +46,8 @@ sequenceDiagram
 
 ```mermaid
 erDiagram
+  products ||--o{ groups : "owns"
+  products ||--o{ signups : "owns"
   groups ||--o{ signups : "holds"
   groups {
     uuid id
@@ -53,6 +55,19 @@ erDiagram
     text status "open, contacted, legitimate, converted"
     text note
     jsonb feature_usage "feature name to count"
+    uuid product_id "null: main product"
+  }
+  products {
+    uuid id
+    text name
+    text public_key
+    text server_key_hash "SHA-256"
+  }
+  users {
+    uuid id
+    text name
+    text password_hash "scrypt"
+    text role "admin or member"
   }
   signups {
     uuid id
@@ -65,6 +80,7 @@ erDiagram
     text setup_hash "fingerprint, wiped after 30 days"
     uuid matched_signup "linked by network"
     text kept_apart "in_use_together or owner"
+    uuid product_id "null: main product"
     uuid group_id
     timestamptz paid_at
     numeric paid_monthly
@@ -84,6 +100,7 @@ The schema is in [`migrations/`](../migrations/).
 | [`src/clues.ts`](../src/clues.ts) | Network neighbourhood, browser setup, throwaway and work addresses. |
 | [`src/store.ts`](../src/store.ts) | All database reads and writes: grouping, merging, splitting, deletion and retention. |
 | [`src/admin.ts`](../src/admin.ts) | The admin screen, as server-rendered HTML. |
+| [`src/team.ts`](../src/team.ts) | Sign-in, roles, teammates' passwords, products and their keys. |
 | [`src/db.ts`](../src/db.ts) | The database connection and the migration runner. |
 | [`public/rebound.js`](../public/rebound.js) | The browser snippet. No dependencies, no build step. |
 | [`scripts/demo-seed.ts`](../scripts/demo-seed.ts) | The demo data behind `npm run demo`. |

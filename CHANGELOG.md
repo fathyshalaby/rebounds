@@ -6,6 +6,8 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Team sign-ins: add teammates on the **Team** page as admins or members, each with their own password (kept as a scrypt hash). The owner still signs in as `admin`.
+- Several products: add up to 20 more on the **Products** page, each with its own public and server key. Grouping, feature use, payments, deletion requests and `GET /api/groups` stay within one product, and two products may use the same account id. The admin screen filters by product.
 - More clues for grouping: sign-ups from the same network neighbourhood with the same browser setup (browser family, system, time zone, language and screen size) within 60 days, and pairs of throwaway-mail addresses. Busy networks and colleagues from the same company are left out. Network and setup fingerprints are wiped after 30 days; the address itself is never stored.
 - Accounts used together on one computer for over a week are split into their own groups instead of merging everyone.
 - **Not the same person** on the admin screen takes an account out of its group and keeps it out.

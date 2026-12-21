@@ -14,7 +14,12 @@ const STATUS_RANK: Record<GroupStatus, number> = { open: 0, legitimate: 1, conta
 
 export type SignupResult = "known" | "new" | "linked";
 
+/** The main product (the keys in the environment) is null; further products have an id. */
+export type ProductId = string | null;
+
 export type SignupInput = {
+  /** Which product the sign-up came from: null for the main product. */
+  productId?: ProductId;
   accountId: string;
   deviceHash: string;
   emailHash: string | null;
@@ -46,11 +51,13 @@ export const BUSY_NETWORK = 10;
  * people share the computer or network: the newer one is no longer linked by browser or network.
  */
 export async function recordSignup(sql: Sql, input: SignupInput): Promise<SignupResult> {
+  const product = input.productId ?? null;
   return sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(${SIGNUP_LOCK})`;
 
     const [known] = await tx`
-      update signups set last_seen_at = now() where account_id = ${input.accountId}
+      update signups set last_seen_at = now()
+      where account_id = ${input.accountId} and product_id is not distinct from ${product}::uuid
       returning id, group_id, created_at, email_hash`;
     if (known) {
       const groupId = known.group_id as string | null;
@@ -78,11 +85,12 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
     if (network) {
       const [busy] = await tx`
         select count(*)::int as n from signups
-        where network_hash = ${network} and created_at > now() - interval '30 days'`;
+        where network_hash = ${network} and created_at > now() - interval '30 days'
+          and product_id is not distinct from ${product}::uuid`;
       if ((busy?.n as number) < BUSY_NETWORK) {
         const [m] = await tx`
           select id from signups m
-          where m.network_hash = ${network} and m.kept_apart is null and m.device_hash <> ${input.deviceHash}
+          where m.network_hash = ${network} and m.kept_apart is null and m.product_id is not distinct from ${product}::uuid and m.device_hash <> ${input.deviceHash}
             and m.created_at > now() - interval '60 days'
             and ((${setup}::text is not null and m.setup_hash = ${setup}) or (${throwaway} and m.email_throwaway))
             and (${domain}::text is null or split_part(m.email_masked, '@', 2) <> ${domain})
@@ -92,15 +100,15 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
     }
 
     const [signup] = await tx`
-      insert into signups (account_id, device_hash, email_hash, email_masked, network_hash, setup_hash, email_throwaway, matched_signup)
-      values (${input.accountId}, ${input.deviceHash}, ${input.emailHash}, ${input.emailMasked},
+      insert into signups (product_id, account_id, device_hash, email_hash, email_masked, network_hash, setup_hash, email_throwaway, matched_signup)
+      values (${product}::uuid, ${input.accountId}, ${input.deviceHash}, ${input.emailHash}, ${input.emailMasked},
               ${network}, ${setup}, ${throwaway}, ${match})
       returning id`;
     const signupId = signup!.id as string;
 
     const matches = await tx`
       select id, group_id from signups m
-      where m.id <> ${signupId} and m.kept_apart is distinct from 'owner'
+      where m.id <> ${signupId} and m.kept_apart is distinct from 'owner' and m.product_id is not distinct from ${product}::uuid
         and ((${input.emailHash}::text is not null and m.email_hash = ${input.emailHash})
              or (m.kept_apart is null and (m.device_hash = ${input.deviceHash} or m.id = ${match}::uuid)))
       order by m.created_at`;
@@ -108,7 +116,7 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
 
     const groupIds = [...new Set(matches.map((m) => m.group_id as string | null).filter((id) => id !== null))];
     let target = groupIds[0];
-    if (!target) target = await newGroup(tx);
+    if (!target) target = await newGroup(tx, product);
 
     for (const other of groupIds.slice(1)) {
       const [a, b] = await tx`select id, status, feature_usage from groups where id in (${target}, ${other})`;
@@ -132,8 +140,10 @@ export async function recordSignup(sql: Sql, input: SignupInput): Promise<Signup
   });
 }
 
-async function newGroup(tx: Tx): Promise<string> {
-  const [group] = await tx`insert into groups (label) values (${`group-${randomBytes(3).toString("hex")}`}) returning id`;
+async function newGroup(tx: Tx, productId: ProductId): Promise<string> {
+  const [group] = await tx`
+    insert into groups (label, product_id) values (${`group-${randomBytes(3).toString("hex")}`}, ${productId}::uuid)
+    returning id`;
   return group!.id as string;
 }
 
@@ -177,9 +187,10 @@ export async function regroup(tx: Tx, groupId: string): Promise<void> {
     await tx`delete from groups where id = ${groupId}`;
     return;
   }
+  const [group] = await tx`select product_id from groups where id = ${groupId}`;
   for (const part of rest) {
     if (part.length >= 2) {
-      const id = await newGroup(tx);
+      const id = await newGroup(tx, (group?.product_id as string | null) ?? null);
       await tx`update signups set group_id = ${id} where id in ${tx(part)}`;
     } else {
       await tx`update signups set group_id = null where id in ${tx(part)}`;
@@ -210,10 +221,11 @@ async function removeSignups(tx: Tx, ids: string[]): Promise<number> {
 }
 
 /** Deletes everything kept about one account, for a deletion request. Returns how many sign-ups went. */
-export async function forgetAccount(sql: Sql, accountId: string): Promise<number> {
+export async function forgetAccount(sql: Sql, productId: ProductId, accountId: string): Promise<number> {
   return sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(${SIGNUP_LOCK})`;
-    const rows = await tx`select id from signups where account_id = ${accountId}`;
+    const rows = await tx`
+      select id from signups where account_id = ${accountId} and product_id is not distinct from ${productId}::uuid`;
     return removeSignups(tx, rows.map((r) => r.id as string));
   });
 }
@@ -247,7 +259,12 @@ export function mergeUsage(a: Usage, b: Usage): Usage {
 }
 
 /** Counts one use of a feature on the group this browser belongs to. Browsers in no group are ignored. */
-export async function recordFeatureUse(sql: Sql, deviceHash: string, feature: string): Promise<"recorded" | "ignored"> {
+export async function recordFeatureUse(
+  sql: Sql,
+  productId: ProductId,
+  deviceHash: string,
+  feature: string,
+): Promise<"recorded" | "ignored"> {
   const rows = await sql`
     update groups g
     set feature_usage = jsonb_set(
@@ -257,6 +274,7 @@ export async function recordFeatureUse(sql: Sql, deviceHash: string, feature: st
     where g.id = (
         select s.group_id from signups s
         where s.device_hash = ${deviceHash} and s.group_id is not null
+          and s.product_id is not distinct from ${productId}::uuid
         order by s.last_seen_at desc limit 1)
       and (jsonb_exists(g.feature_usage, ${feature}::text)
            or (select count(*) from jsonb_object_keys(g.feature_usage)) < ${MAX_FEATURES})
@@ -267,13 +285,14 @@ export async function recordFeatureUse(sql: Sql, deviceHash: string, feature: st
 /** Your server reports that an account now pays. Its group, if any, is marked converted. */
 export async function recordPaid(
   sql: Sql,
+  productId: ProductId,
   accountId: string,
   amount: number | null,
 ): Promise<"unknown_account" | "paid" | "converted"> {
   const [row] = await sql`
     update signups
     set paid_at = coalesce(paid_at, now()), paid_monthly = coalesce(${amount}::numeric, paid_monthly)
-    where account_id = ${accountId}
+    where account_id = ${accountId} and product_id is not distinct from ${productId}::uuid
     returning group_id`;
   if (!row) return "unknown_account";
   if (!row.group_id) return "paid";
@@ -294,6 +313,8 @@ export type GroupMember = {
 
 export type GroupRow = {
   id: string;
+  /** The product the group belongs to: null for the main product. */
+  productId: ProductId;
   label: string;
   status: GroupStatus;
   note: string;
@@ -348,13 +369,23 @@ export function confidenceOf(reasons: LinkReason[][]): number {
   return c;
 }
 
+export type GroupFilter = {
+  status?: GroupStatus;
+  id?: string;
+  /** Only this product's groups (null: the main product). Leave out for every product. */
+  productId?: ProductId;
+};
+
 /** Groups for the admin screen and the API, largest first. */
-export async function listGroups(sql: Sql, status?: GroupStatus, id?: string): Promise<GroupRow[]> {
+export async function listGroups(sql: Sql, filter: GroupFilter = {}): Promise<GroupRow[]> {
+  const { status, id } = filter;
+  const anyProduct = filter.productId === undefined;
   const groups = await sql`
-    select g.id, g.label, g.status, g.note, g.feature_usage
+    select g.id, g.product_id, g.label, g.status, g.note, g.feature_usage
     from groups g
     where (${status ?? null}::text is null or g.status = ${status ?? null})
-      and (${id ?? null}::uuid is null or g.id = ${id ?? null}::uuid)`;
+      and (${id ?? null}::uuid is null or g.id = ${id ?? null}::uuid)
+      and (${anyProduct} or g.product_id is not distinct from ${filter.productId ?? null}::uuid)`;
   if (groups.length === 0) return [];
   const members = (await sql`
     select id, account_id, email_masked, device_hash, email_hash, matched_signup, kept_apart, email_throwaway,
@@ -370,6 +401,7 @@ export async function listGroups(sql: Sql, status?: GroupStatus, id?: string): P
       const reasons = linkReasons(rows);
       return {
         id: g.id as string,
+        productId: (g.product_id as string | null) ?? null,
         label: g.label as string,
         status: g.status as GroupStatus,
         note: g.note as string,
@@ -402,10 +434,13 @@ export async function updateGroup(sql: Sql, id: string, status: GroupStatus, not
   return rows.length > 0;
 }
 
-export async function totals(sql: Sql) {
+/** Counts for the admin screen: one product's, or every product's when productId is left out. */
+export async function totals(sql: Sql, productId?: ProductId) {
+  const any = productId === undefined;
+  const p = productId ?? null;
   const [row] = await sql`
-    select (select count(*) from signups)::int as signups,
-           (select count(*) from signups where group_id is not null)::int as grouped,
-           (select count(*) from groups)::int as groups`;
+    select (select count(*) from signups where ${any} or product_id is not distinct from ${p}::uuid)::int as signups,
+           (select count(*) from signups where group_id is not null and (${any} or product_id is not distinct from ${p}::uuid))::int as grouped,
+           (select count(*) from groups where ${any} or product_id is not distinct from ${p}::uuid)::int as groups`;
   return { signups: row!.signups as number, grouped: row!.grouped as number, groups: row!.groups as number };
 }
