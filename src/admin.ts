@@ -153,10 +153,11 @@ const STYLE = `
   @media (max-width: 760px) {
     .group, .stats, .grid2 { grid-template-columns: 1fr; }
     .members li { align-items: flex-start; flex-direction: column; }
-    table, thead, tbody, th, td, tr { display: block; }
-    th { display: none; }
-    td { border-top: 0; padding: 6px 0; }
-    tr { border-top: 1px solid var(--line); padding: 8px 0; }
+    .table-wrap { overflow-x: auto; }
+    table.stack, table.stack thead, table.stack tbody, table.stack th, table.stack td, table.stack tr { display: block; }
+    table.stack th { display: none; }
+    table.stack td { border-top: 0; padding: 6px 0; }
+    table.stack tr { border-top: 1px solid var(--line); padding: 8px 0; }
   }
 `;
 
@@ -385,7 +386,7 @@ export function teamPage(props: {
         <h2 id="people-title">People</h2>
         ${users.length === 0
           ? html`<p>Nobody else yet.</p>`
-          : html`<table>
+          : html`<table class="stack">
               <thead><tr><th>Name</th><th>Role</th><th></th></tr></thead>
               <tbody>
                 ${users.map((u) => {
@@ -449,7 +450,7 @@ export function productsPage(props: {
       </section>
       <section class="panel" aria-labelledby="list-title">
         <h2 id="list-title">Your products</h2>
-        <table>
+        <table class="stack">
           <thead><tr><th>Name</th><th>Public key</th><th></th></tr></thead>
           <tbody>
             <tr><td>Main product</td><td><code>from your settings</code></td><td></td></tr>
@@ -700,10 +701,10 @@ export function plansPage(props: {
         <h2 id="use-title">What groups use</h2>
         ${stats.length === 0
           ? html`<p>No feature use yet. Send <code>/api/public/usage</code> from your product to see which features groups rely on.</p>`
-          : html`<table>
+          : html`<div class="table-wrap"><table>
               <thead><tr><th scope="col">Feature</th><th scope="col">Groups</th><th scope="col">Times used</th></tr></thead>
               <tbody>${stats.map((s) => html`<tr><td>${featureLabel(s.feature)}</td><td>${s.groups}</td><td>${s.uses}</td></tr>`)}</tbody>
-            </table>`}
+            </table></div>`}
       </section>
       <section class="panel" aria-labelledby="suggest-title">
         <h2 id="suggest-title">Suggested plans</h2>
@@ -737,7 +738,7 @@ export function plansPage(props: {
         <h2 id="created-title">Created plans</h2>
         ${plans.length === 0
           ? html`<p>None yet.</p>`
-          : html`<table>
+          : html`<div class="table-wrap"><table>
               <thead><tr><th scope="col">Plan</th><th scope="col">Price</th><th scope="col">Features</th><th scope="col">Checkout link</th><th scope="col">Created</th></tr></thead>
               <tbody>
                 ${plans.map(
@@ -750,7 +751,7 @@ export function plansPage(props: {
                   </tr>`,
                 )}
               </tbody>
-            </table>`}
+            </table></div>`}
       </section>`,
   );
 }
@@ -798,13 +799,13 @@ export function experimentsPage(props: {
               return html`<article class="plan">
                 <h3>${e.name} <span class="chip">${e.status === "running" ? "Running" : "Concluded"}</span></h3>
                 <p>${e.tierName}: ${money(e.tierPrice)} ${currency} ${billingLabel(e.billingPeriod)}. Started ${day.format(e.startedAt)}${e.concludedAt ? html`, ended ${day.format(e.concludedAt)}` : ""}.</p>
-                <table>
+                <div class="table-wrap"><table>
                   <thead><tr><th scope="col"></th><th scope="col">Paid</th><th scope="col">Rate</th></tr></thead>
                   <tbody>
                     <tr><th scope="row">Shown the new plan</th><td>${r.treatmentConverted} of ${r.treatment} paid</td><td>${pct(r.treatmentRate)}</td></tr>
                     <tr><th scope="row">Comparison</th><td>${r.controlConverted} of ${r.control} paid</td><td>${pct(r.controlRate)}</td></tr>
                   </tbody>
-                </table>
+                </table></div>
                 <p>Difference: ${r.lift >= 0 ? "+" : ""}${pct(r.lift)}. Paying now: ${money(r.recovered)} ${currency} a month.${r.control === 0 ? " There is no comparison group: a test needs three or more groups for one." : r.exposed < 10 ? " With so few groups, treat this as a hint, not proof." : ""}</p>
                 <p>${e.groups.map((g, i) => html`${i > 0 ? ", " : ""}<a href="/admin/groups/${g.id}">${g.label}</a> (${g.variant === "treatment" ? "new plan" : "comparison"})`)}</p>
                 <div class="actions">
