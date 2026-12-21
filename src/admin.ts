@@ -336,7 +336,7 @@ export function teamPage(props: {
         <h2 id="add-title">Add someone</h2>
         <p>Rebound makes a password for them. ${owner ? "" : "Only the owner can add admins."}</p>
         <form method="post" action="/admin/team">
-          <input name="name" aria-label="Name" required maxlength="40" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{1,39}" placeholder="Name, e.g. sam" />
+          <input name="name" aria-label="Name" required maxlength="40" pattern="[a-zA-Z0-9][\\-a-zA-Z0-9._]{1,39}" placeholder="Name, e.g. sam" />
           <select name="role" aria-label="Role">
             <option value="member">Member</option>
             ${owner ? html`<option value="admin">Admin</option>` : ""}
