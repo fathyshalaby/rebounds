@@ -9,6 +9,7 @@ import type { RefinedPlan } from "./plans-ai.js";
 import type { CreatedPlan, Experiment, GroupTest } from "./pricing.js";
 import { OFFER_PERIODS, type InAppOffer } from "./offers.js";
 import { allowed, type Product, type SignedIn, type TeamMember } from "./team.js";
+import { TOKENS } from "./theme.js";
 
 const REASON_LABEL: Record<LinkReason, string> = {
   "same browser": "Same browser",
@@ -27,66 +28,111 @@ export const STATUS_LABEL: Record<GroupStatus, string> = {
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 const STYLE = `
-  :root { --paper:#f6f7f4; --ink:#102a43; --muted:#556677; --line:#dde1da; --money:#0e7c5a; --money-soft:#e3f4ec; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; }
-  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
-  header { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
-  h1 { font-size: 28px; letter-spacing: -0.02em; margin: 0; }
-  .lede { color: var(--muted); margin: 6px 0 0; max-width: 60ch; }
-  .stats { display:flex; gap:12px; margin: 24px 0; flex-wrap:wrap; }
-  .stat { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 18px; min-width:160px; }
-  .stat b { display:block; font-size:24px; }
+  ${TOKENS}
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at top right, rgba(242,138,46,.12), transparent 42%),
+      var(--paper);
+    background-attachment: fixed;
+  }
+  .top {
+    background: var(--ink); color: #e8eef4;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+  }
+  .top .wrap { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:68px; flex-wrap:wrap; padding: 10px 0; }
+  .top .brand { color:#fff; }
+  .top nav { display:flex; gap:6px; flex-wrap:wrap; }
+  .top nav a { color:#d5dee8; text-decoration:none; padding:7px 12px; border-radius:999px; font-size:14px; font-weight:650; }
+  .top nav a[aria-current="page"] { background:#fff; color:var(--ink); }
+  .top .who { color:#c5d0db; font-size:13px; }
+  main { padding: 32px 0 72px; }
+  header.page { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  h1 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.04em; margin: 0; }
+  .lede { color: var(--muted); margin: 8px 0 0; max-width: 62ch; }
+  .stats { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; margin: 24px 0; }
+  .stat {
+    background: var(--card); border:1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 18px; box-shadow: 0 10px 24px rgba(11,28,46,.04);
+    animation: rise .45s ease both;
+  }
+  .stat:nth-child(2) { animation-delay: .06s; }
+  .stat:nth-child(3) { animation-delay: .12s; }
+  .stat b { display:block; font-size:28px; letter-spacing: -0.04em; }
   .stat span { color: var(--muted); font-size: 13px; }
-  nav a { color: var(--muted); text-decoration:none; padding:6px 10px; border-radius:8px; font-size:14px; }
+  nav.filters, nav.products { display:flex; gap: 6px; flex-wrap: wrap; }
+  nav.products { margin-top: 12px; }
+  nav.filters a, nav.products a { color: var(--muted); text-decoration:none; padding:7px 12px; border-radius:999px; font-size:14px; font-weight:650; background: rgba(255,255,255,.45); border: 1px solid transparent; }
   nav a[aria-current="page"] { background: var(--ink); color:#fff; }
-  .saved { background: var(--money-soft); color: var(--money); border-radius:8px; padding:8px 12px; margin-top:16px; }
-  .group { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-top:12px; display:grid; grid-template-columns: 1fr 280px; gap:20px; }
-  .group h2 { font-size:17px; margin:0; }
+  .top nav a[aria-current="page"] { background:#fff; color:var(--ink); }
+  .saved {
+    background: var(--money-soft); color: var(--money); border-radius: 12px; padding: 10px 14px; margin-top: 16px;
+    animation: rise .35s ease both;
+  }
+  .group {
+    background: var(--card); border:1px solid var(--line); border-radius: var(--radius);
+    padding: 18px; margin-top: 12px; display:grid; grid-template-columns: 1fr 280px; gap: 20px;
+    box-shadow: 0 10px 24px rgba(11,28,46,.04);
+    animation: rise .45s ease both;
+    scroll-margin-top: 84px;
+    border-left: 4px solid var(--orange);
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .group:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  .group.status-contacted { border-left-color: #2f6fb0; }
+  .group.status-legitimate { border-left-color: #8aa0b5; }
+  .group.status-converted { border-left-color: var(--money); }
+  .group h2 { font-size:18px; margin:0; letter-spacing: -0.02em; }
   .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .status-chip {
+    display:inline-flex; margin-left: 8px; border-radius: 999px; padding: 2px 8px;
+    font-size: 12px; font-weight: 700; background: var(--paper-2); color: var(--navy);
+  }
   .emails { margin: 10px 0 0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:6px; }
-  .emails li, .chip { border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-size:13px; }
+  .emails li, .chip { border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-size:13px; background: #fff; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
-  .chip b { color: var(--money); font-weight:600; }
-  .paid { color: var(--money); font-weight:600; }
+  .chip b { color: var(--money); font-weight:700; }
+  .paid { color: var(--money); font-weight:700; }
   form label { display:block; font-size:13px; color:var(--muted); margin-bottom:4px; }
-  select, textarea { width:100%; font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; padding:7px 9px; background: var(--paper); }
-  textarea { min-height: 64px; resize: vertical; margin-top:8px; }
-  button { margin-top:8px; font:inherit; font-weight:600; background: var(--ink); color:#fff; border:0; border-radius:8px; padding:8px 14px; cursor:pointer; }
-  :focus-visible { outline: 2px solid #2f6fb0; outline-offset: 2px; }
-  .empty { background:#fff; border:1px dashed var(--line); border-radius:12px; padding:28px; margin-top:12px; color: var(--muted); }
+  input:not([type="checkbox"]), select, textarea { width:100%; font:inherit; color:inherit; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background: var(--paper); }
+  textarea { min-height: 72px; resize: vertical; margin-top:8px; }
+  button { margin-top:8px; font:inherit; font-weight:700; background: var(--ink); color:#fff; border:0; border-radius:10px; padding:9px 14px; cursor:pointer; }
+  button:hover { background: var(--navy-2); }
+  .empty {
+    background: var(--card); border:1px dashed var(--line); border-radius: var(--radius);
+    padding: 36px 28px; margin-top: 12px; color: var(--muted); text-align: center;
+  }
   code { background:#fff; border:1px solid var(--line); border-radius:6px; padding:1px 5px; font-size: 13px; }
   details { margin-top: 12px; }
   summary { cursor: pointer; color: var(--muted); font-size: 14px; }
   .members { list-style:none; padding:0; margin:8px 0 0; }
   .members li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--line); font-size:14px; }
   .members .why { color: var(--muted); font-size: 13px; }
-  .members form button { margin:0; background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:500; padding:5px 10px; font-size:13px; }
-  .forget { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-top:32px; }
-  .forget h2 { font-size:17px; margin:0 0 4px; }
-  .forget p { color: var(--muted); margin:0 0 10px; font-size:14px; }
-  .forget input { font:inherit; border:1px solid var(--line); border-radius:8px; padding:7px 9px; background: var(--paper); min-width: 260px; }
-  .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:24px; padding-bottom:12px; border-bottom:1px solid var(--line); }
-  .bar strong { font-size:16px; }
-  .bar .who { color: var(--muted); font-size:13px; }
-  .panel { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-top:16px; }
-  .panel h2 { font-size:17px; margin:0 0 4px; }
-  .panel p { color: var(--muted); margin:0 0 10px; font-size:14px; }
-  .panel input, .panel select { font:inherit; border:1px solid var(--line); border-radius:8px; padding:7px 9px; background: var(--paper); width:auto; }
+  .members form button, td button, .quiet { margin:0; background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:650; padding:5px 10px; font-size:13px; }
+  .members form button:hover, td button:hover, .quiet:hover { background: var(--paper-2); color: var(--ink); }
+  .forget, .panel {
+    background: var(--card); border:1px solid var(--line); border-radius: var(--radius);
+    padding: 18px; margin-top: 32px; box-shadow: 0 10px 24px rgba(11,28,46,.04);
+  }
+  .panel { margin-top: 16px; }
+  .forget h2, .panel h2 { font-size:17px; margin:0 0 4px; letter-spacing: -0.02em; }
+  .forget p, .panel p { color: var(--muted); margin:0 0 10px; font-size:14px; }
+  .forget form, .panel form.inline { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .forget input, .panel form.inline input, .panel form.inline select, .forget select { font:inherit; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background: var(--paper); width:auto; min-width: 180px; }
+  .forget button, .panel form.inline button { margin-top: 0; }
   table { width:100%; border-collapse: collapse; font-size:14px; }
   th, td { text-align:left; padding:10px 8px; border-top:1px solid var(--line); vertical-align: middle; }
-  th { color: var(--muted); font-weight:500; font-size:13px; border-top:0; }
-  td form { display:inline-flex; gap:6px; align-items:center; margin:0; }
-  td button, .quiet { margin:0; background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:500; padding:5px 10px; font-size:13px; }
-  .once { background: var(--money-soft); border:1px solid var(--money); border-radius:12px; padding:16px 18px; margin-top:16px; }
+  th { color: var(--muted); font-weight:650; font-size:13px; border-top:0; }
+  td form { display:inline-flex; gap:6px; align-items:center; margin:0 6px 0 0; }
+  td input, td select { width:auto; min-width: 0; }
+  .once { background: var(--money-soft); border:1px solid var(--money); border-radius: var(--radius); padding:16px 18px; margin-top:16px; }
   .once code { display:inline-block; margin-top:4px; font-size:14px; word-break: break-all; }
   .once p { margin: 0 0 8px; }
-  .products { display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; }
-  .open { display:inline-block; margin-top:10px; font-size:14px; color: var(--ink); font-weight:600; }
-  .live { color: var(--money); font-weight:600; }
-  .error { background:#fdecea; color:#8a1c12; border-radius:8px; padding:8px 12px; margin-top:16px; }
-  .hint { background:#fff; border:1px dashed var(--line); border-radius:12px; padding:14px 18px; color: var(--muted); font-size:14px; }
-  .draft { white-space: pre-wrap; background: var(--paper); border:1px solid var(--line); border-radius:8px; padding:12px; font-size:14px; }
+  .open { display:inline-block; margin-top:10px; font-size:14px; color: var(--ink); font-weight:700; }
+  .live { color: var(--money); font-weight:700; }
+  .error { background:#fdecea; color:#8a1c12; border-radius:12px; padding:10px 14px; margin-top:16px; }
+  .hint { background: var(--card); border:1px dashed var(--line); border-radius: var(--radius); padding:14px 18px; color: var(--muted); font-size:14px; }
+  .draft { white-space: pre-wrap; background: var(--paper); border:1px solid var(--line); border-radius:12px; padding:12px; font-size:14px; }
   .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
   .field { margin-top:10px; }
   .field input, .field textarea, .field select { width:100%; }
@@ -94,14 +140,23 @@ const STYLE = `
   .check input { width:auto; }
   .plan { border-top:1px solid var(--line); padding-top:14px; margin-top:14px; }
   .plan h3 { font-size:15px; margin:0 0 6px; }
-  .actions { display:flex; gap:8px; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; }
   .actions form { margin:0; }
-  .filters { display:flex; gap:8px; align-items:center; margin-top:12px; }
+  .filters { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; }
   .filters label { margin:0; }
+  .filters select { width:auto; }
   .filters button { margin:0; }
   button:disabled { opacity:.45; cursor:not-allowed; }
-  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
-  @media (max-width: 760px) { .group { grid-template-columns: 1fr; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @media (max-width: 760px) {
+    .group, .stats, .grid2 { grid-template-columns: 1fr; }
+    .members li { align-items: flex-start; flex-direction: column; }
+    .table-wrap { overflow-x: auto; }
+    table.stack, table.stack thead, table.stack tbody, table.stack th, table.stack td, table.stack tr { display: block; }
+    table.stack th { display: none; }
+    table.stack td { border-top: 0; padding: 6px 0; }
+    table.stack tr { border-top: 1px solid var(--line); padding: 8px 0; }
+  }
 `;
 
 /** The bar at the top of every admin page: who is signed in and, for owners and admins, the other pages. */
@@ -123,17 +178,20 @@ function layout(who: SignedIn, current: "groups" | "plans" | "experiments" | "te
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>${title} · Rebound</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>${raw(STYLE)}</style>
   </head>
   <body>
-    <main>
-      <div class="bar">
-        <strong>Rebound</strong>
+    <div class="top">
+      <div class="wrap">
+        <a class="brand" href="/admin"><img src="/favicon.svg" alt="" /> Rebound</a>
         <nav aria-label="Pages">
           ${links.map(([key, href, label]) => html`<a href="${href}" ${key === current ? html`aria-current="page"` : ""}>${label}</a>`)}
         </nav>
         <span class="who">Signed in as ${who.name} (${ROLE_LABEL[who.role]})</span>
       </div>
+    </div>
+    <main class="wrap">
       ${body}
     </main>
   </body>
@@ -180,12 +238,12 @@ export function adminPage(props: {
     "groups",
     "Groups",
     html`
-      <header>
+      <header class="page">
         <div>
           <h1>Repeat free sign-ups</h1>
           <p class="lede">Accounts that share a browser or a mailbox, or a network and browser setup, are grouped together. Each group is likely one person or team using your free plan more than once.</p>
         </div>
-        <nav aria-label="Filter by status">
+        <nav class="filters" aria-label="Filter by status">
           ${tabs.map(
             ([value, label]) =>
               html`<a href="${query(value, product)}" ${filter === value ? html`aria-current="page"` : ""}>${label}</a>`,
@@ -219,9 +277,9 @@ export function adminPage(props: {
               : html`No groups yet. Add the snippet to your sign-up page and call <code>Rebound.signup(accountId, email)</code> after each new account. Groups appear here once two accounts share a browser or mailbox.`}
           </div>`
         : groups.map(
-            (g) => html`<article class="group" id="g-${g.id}">
+            (g) => html`<article class="group status-${g.status}" id="g-${g.id}">
               <div>
-                <h2>${g.accounts} free accounts</h2>
+                <h2>${g.accounts} free accounts <span class="status-chip">${STATUS_LABEL[g.status]}</span></h2>
                 <p class="meta">
                   ${products.length > 0 ? html`${productName(g.productId)} · ` : ""}${g.label} · first seen ${day.format(g.firstSeen)} · last seen ${day.format(g.lastSeen)}
                   ${g.paidAccounts > 0 ? html` · <span class="paid">${g.paidAccounts} paying</span>` : ""}
@@ -269,7 +327,7 @@ export function adminPage(props: {
             <p>For a deletion request: enter the account id from your product. Everything Rebound keeps about that account is deleted, and its group is rebuilt without it.</p>
             <form method="post" action="/admin/forget">
               ${products.length > 0
-                ? html`<select name="product" aria-label="Product" style="width:auto">
+                ? html`<select name="product" aria-label="Product">
                     <option value="main">Main product</option>
                     ${products.map((p) => html`<option value="${p.id}" ${product === p.id ? html`selected` : ""}>${p.name}</option>`)}
                   </select>`
@@ -312,8 +370,8 @@ export function teamPage(props: {
       <section class="panel" aria-labelledby="add-title">
         <h2 id="add-title">Add someone</h2>
         <p>Rebound makes a password for them. ${owner ? "" : "Only the owner can add admins."}</p>
-        <form method="post" action="/admin/team">
-          <input name="name" aria-label="Name" required maxlength="40" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{1,39}" placeholder="Name, e.g. sam" />
+        <form class="inline" method="post" action="/admin/team">
+          <input name="name" aria-label="Name" required maxlength="40" pattern="[a-zA-Z0-9][\\-a-zA-Z0-9._]{1,39}" placeholder="Name, e.g. sam" />
           <select name="role" aria-label="Role">
             <option value="member">Member</option>
             ${owner ? html`<option value="admin">Admin</option>` : ""}
@@ -325,7 +383,7 @@ export function teamPage(props: {
         <h2 id="people-title">People</h2>
         ${users.length === 0
           ? html`<p>Nobody else yet.</p>`
-          : html`<table>
+          : html`<table class="stack">
               <thead><tr><th>Name</th><th>Role</th><th></th></tr></thead>
               <tbody>
                 ${users.map((u) => {
@@ -382,14 +440,14 @@ export function productsPage(props: {
         : ""}
       <section class="panel" aria-labelledby="add-title">
         <h2 id="add-title">Add a product</h2>
-        <form method="post" action="/admin/products">
+        <form class="inline" method="post" action="/admin/products">
           <input name="name" aria-label="Product name" required maxlength="80" placeholder="Product name" />
           <button type="submit">Add</button>
         </form>
       </section>
       <section class="panel" aria-labelledby="list-title">
         <h2 id="list-title">Your products</h2>
-        <table>
+        <table class="stack">
           <thead><tr><th>Name</th><th>Public key</th><th></th></tr></thead>
           <tbody>
             <tr><td>Main product</td><td><code>from your settings</code></td><td></td></tr>
@@ -647,10 +705,10 @@ export function plansPage(props: {
         <h2 id="use-title">What groups use</h2>
         ${stats.length === 0
           ? html`<p>No feature use yet. Send <code>/api/public/usage</code> from your product to see which features groups rely on.</p>`
-          : html`<table>
+          : html`<div class="table-wrap"><table>
               <thead><tr><th scope="col">Feature</th><th scope="col">Groups</th><th scope="col">Times used</th></tr></thead>
               <tbody>${stats.map((s) => html`<tr><td>${featureLabel(s.feature)}</td><td>${s.groups}</td><td>${s.uses}</td></tr>`)}</tbody>
-            </table>`}
+            </table></div>`}
       </section>
       <section class="panel" aria-labelledby="suggest-title">
         <h2 id="suggest-title">Suggested plans</h2>
@@ -684,7 +742,7 @@ export function plansPage(props: {
         <h2 id="created-title">Created plans</h2>
         ${plans.length === 0
           ? html`<p>None yet.</p>`
-          : html`<table>
+          : html`<div class="table-wrap"><table>
               <thead><tr><th scope="col">Plan</th><th scope="col">Price</th><th scope="col">Features</th><th scope="col">Checkout link</th><th scope="col">Created</th></tr></thead>
               <tbody>
                 ${plans.map(
@@ -697,7 +755,7 @@ export function plansPage(props: {
                   </tr>`,
                 )}
               </tbody>
-            </table>`}
+            </table></div>`}
       </section>`,
   );
 }
@@ -752,13 +810,13 @@ export function experimentsPage(props: {
                 ${unshown > 0
                   ? html`<p class="error">${plural(unshown, "group that should see the new plan has", "groups that should see the new plan have")} no offer switched on. Open each one and switch its offer on, or the test compares nothing.</p>`
                   : ""}
-                <table>
+                <div class="table-wrap"><table>
                   <thead><tr><th scope="col"></th><th scope="col">Paid</th><th scope="col">Rate</th></tr></thead>
                   <tbody>
                     <tr><th scope="row">Shown the new plan</th><td>${r.treatmentConverted} of ${r.treatment} paid</td><td>${pct(r.treatmentRate)}</td></tr>
                     <tr><th scope="row">Comparison</th><td>${r.controlConverted} of ${r.control} paid</td><td>${pct(r.controlRate)}</td></tr>
                   </tbody>
-                </table>
+                </table></div>
                 <p>Difference: ${r.lift >= 0 ? "+" : ""}${pct(r.lift)}. Paying now on the new plan's side: ${money(r.treatmentRecovered)} ${currency} a month.</p>
                 ${r.control === 0
                   ? html`<p class="hint">There is no comparison group: a test needs three or more groups for one.</p>`

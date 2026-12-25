@@ -166,4 +166,18 @@ describe.skipIf(!TEST_DATABASE_URL)("Rebound core against Postgres", () => {
     expect(res.headers.get("content-type")).toContain("javascript");
     expect(await res.text()).toContain("window.Rebound");
   });
+
+  it("sends the home page to the admin screen", async () => {
+    const res = await app.request("/");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/admin");
+    expect((await app.request("/admin")).status).toBe(401);
+  });
+
+  it("serves the admin brand image", async () => {
+    const icon = await app.request("/favicon.svg");
+    expect(icon.status).toBe(200);
+    expect(icon.headers.get("content-type")).toContain("image/svg+xml");
+    expect(await icon.text()).toContain("Rebound");
+  });
 });

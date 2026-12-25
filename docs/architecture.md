@@ -145,6 +145,7 @@ The schema is in [`migrations/`](../migrations/).
 | [`src/clues.ts`](../src/clues.ts) | Network neighbourhood, browser setup, throwaway and work addresses. |
 | [`src/store.ts`](../src/store.ts) | All database reads and writes: grouping, merging, splitting, deletion and retention. |
 | [`src/admin.ts`](../src/admin.ts) | The admin screen, as server-rendered HTML. |
+| [`src/theme.ts`](../src/theme.ts) | Shared colours, type and buttons for the admin screen. |
 | [`src/prompts.ts`](../src/prompts.ts) | The AI's instructions, the shape-only prompt, and the checks on drafts. |
 | [`src/ai.ts`](../src/ai.ts) | The call to an OpenAI-compatible endpoint, with one retry when a draft gives the person away. |
 | [`src/advice.ts`](../src/advice.ts) | Settings, explanations and offers in the database, and the rules for showing an offer. |
@@ -164,7 +165,7 @@ The schema is in [`migrations/`](../migrations/).
 - **Fingerprints, not addresses.** Matching only needs to know two values are equal, so Rebound stores salted HMACs. See [Privacy and data](privacy.md).
 - **One lock for sign-ups.** Grouping takes a database lock, so two sign-ups arriving together can't build two groups for one person. Sign-ups are a low-volume event, so this costs nothing in practice.
 - **Answers that don't tell.** Public replies are the same whether or not an account was linked.
-- **The admin screen is plain HTML.** No front-end build, no JavaScript. It sends strict security headers, and refuses form posts from other sites because browsers send the password automatically.
+- **The admin screen is plain HTML.** No front-end build, and no JavaScript. It sends strict security headers, and refuses form posts from other sites because browsers send the password automatically.
 - **Fail quietly in the browser, loudly on the server.** The snippet never breaks your page; the server logs every failure and refuses to start with bad settings.
 - **Database changes are all or nothing.** See [Upgrading](upgrading.md#how-database-changes-work).
 

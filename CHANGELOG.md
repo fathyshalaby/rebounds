@@ -6,6 +6,7 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Branding and motion on the admin screen. `/` still sends people to `/admin`. The admin mark follows the wordmark on `main`, without the mascot.
 - Plan builder: the **Plans** page shows which features groups use and suggests up to three plans that fit them, priced from your standard plan. **Polish with AI** renames and reprices them with your own AI key, and **Create in Stripe** makes the product, monthly price and payment link with your own key (`REBOUND_STRIPE_KEY`). Pressing the button twice makes one plan.
 - Price tests: the **Price tests** page proposes tests from explained groups, keeps every third group as a comparison, counts payments reported after the start and shows the paid rate for each side. Each group's page says which side of a running test it is on.
 - Everything is now in the core; Rebound Cloud adds hosting, the AI included and support.
@@ -21,6 +22,7 @@ All notable changes to the Rebound core. The format follows [Keep a Changelog](h
 - Deletion requests: **Delete someone's data** on the admin screen and `POST /api/public/forget`.
 - Automatic retention: sign-ups not seen for `REBOUND_RETENTION_MONTHS` (default 13) are deleted daily; `POST /api/purge` runs it on demand.
 - New settings `REBOUND_TRUST_PROXY` and `REBOUND_RETENTION_MONTHS`.
+
 - The playbook: full documentation in [`docs/`](docs/README.md), covering getting started, integration, how grouping works, self-hosting, configuration, upgrading, privacy, the API, architecture and an FAQ.
 - `npm run demo` loads 18 made-up sign-ups into a test install, so you can try the admin screen before adding the snippet.
 - A demo video, light and dark banners and a social preview image in `assets/`.

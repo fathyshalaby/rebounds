@@ -96,7 +96,11 @@ import {
 } from "./team.js";
 
 const SNIPPET = readFileSync(new URL("../public/rebound.js", import.meta.url), "utf8");
+const FAVICON = readFileSync(new URL("../public/favicon.svg", import.meta.url));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PUBLIC_FILE = {
+  "Cache-Control": "public, max-age=300",
+} as const;
 
 async function body(c: Context): Promise<unknown> {
   try {
@@ -151,6 +155,7 @@ export function createApp(sql: Sql, config: Config, deps: AppDeps = {}) {
   };
 
   app.get("/", (c) => c.redirect("/admin"));
+  app.get("/favicon.svg", (c) => c.body(FAVICON, 200, { "Content-Type": "image/svg+xml; charset=utf-8", ...PUBLIC_FILE }));
   app.get("/health", async (c) => {
     try {
       await sql`select 1`;
